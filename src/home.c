@@ -148,7 +148,7 @@ phosh_home_resize (PhoshHome *self)
   g_object_get (self, "configured-height", &height, NULL);
   margin = (-height + PHOSH_HOME_BUTTON_HEIGHT) * progress;
 
-  phosh_layer_surface_set_margins (PHOSH_LAYER_SURFACE (self), 0, 0, margin, 0);
+  phosh_layer_surface_set_margins (PHOSH_LAYER_SURFACE (self), -margin, 0, margin, 0);
   /* Adjust the exclusive zone since exclusive zone includes margins.
      We don't want to change the effective exclusive zone at all to
      prevent all clients from being resized. */
@@ -432,10 +432,12 @@ phosh_home_new (struct zwlr_layer_shell_v1 *layer_shell,
                        "wl-output", wl_output,
                        "anchor", ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
                                  ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-                                 ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT,
+                                 ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
+                                 ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP,
                        "layer", ZWLR_LAYER_SHELL_V1_LAYER_TOP,
                        "kbd-interactivity", FALSE,
                        "exclusive-zone", PHOSH_HOME_BUTTON_HEIGHT,
+                       "exclusive-zone-anchor", ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM,
                        "namespace", "phosh home",
                        NULL);
 }
