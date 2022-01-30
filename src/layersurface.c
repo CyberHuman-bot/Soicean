@@ -10,6 +10,7 @@
 
 #include "config.h"
 #include "layersurface.h"
+#include "phosh-wayland.h"
 
 #include <gdk/gdkwayland.h>
 
@@ -31,6 +32,7 @@ enum {
   PHOSH_LAYER_SURFACE_PROP_LAYER,
   PHOSH_LAYER_SURFACE_PROP_KBD_INTERACTIVITY,
   PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE,
+  PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE_ANCHOR,
   PHOSH_LAYER_SURFACE_PROP_MARGIN_TOP,
   PHOSH_LAYER_SURFACE_PROP_MARGIN_BOTTOM,
   PHOSH_LAYER_SURFACE_PROP_MARGIN_LEFT,
@@ -59,6 +61,7 @@ typedef struct {
   guint                         layer;
   gboolean                      kbd_interactivity;
   int                           exclusive_zone;
+  guint                         exclusive_zone_anchor;
   int                           margin_top, margin_bottom;
   int                           margin_left, margin_right;
   int                           width, height;
@@ -151,6 +154,9 @@ phosh_layer_surface_set_property (GObject      *object,
   case PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE:
     phosh_layer_surface_set_exclusive_zone (self, g_value_get_int (value));
     break;
+  case PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE_ANCHOR:
+    priv->exclusive_zone_anchor = g_value_get_uint (value);
+    break;
   case PHOSH_LAYER_SURFACE_PROP_MARGIN_TOP:
     phosh_layer_surface_set_margins (self,
                                      g_value_get_int (value),
@@ -226,6 +232,9 @@ phosh_layer_surface_get_property (GObject    *object,
   case PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE:
     g_value_set_int (value, priv->exclusive_zone);
     break;
+  case PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE_ANCHOR:
+    g_value_set_uint (value, priv->exclusive_zone_anchor);
+    break;
   case PHOSH_LAYER_SURFACE_PROP_MARGIN_TOP:
     g_value_set_int (value, priv->margin_top);
     break;
@@ -283,6 +292,9 @@ on_phosh_layer_surface_mapped (PhoshLayerSurface *self, gpointer unused)
 {
   PhoshLayerSurfacePrivate *priv;
   GdkWindow *gdk_window;
+  PhoshWayland *wl = phosh_wayland_get_default ();
+  struct phosh_private *phosh_private = phosh_wayland_get_phosh_private (wl);
+  uint32_t version = phosh_wayland_get_phosh_private_version (wl);
 
   g_return_if_fail (PHOSH_IS_LAYER_SURFACE (self));
   priv = phosh_layer_surface_get_instance_private (self);
@@ -312,6 +324,11 @@ on_phosh_layer_surface_mapped (PhoshLayerSurface *self, gpointer unused)
                                       &layer_surface_listener,
                                       self);
   wl_surface_commit (priv->wl_surface);
+
+  // this needs to happen after the first commit; it's applied immediatelly anyway
+  if (phosh_private && version >= PHOSH_PRIVATE_SET_EXCLUSIVE_ZONE_ANCHOR_SINCE_VERSION) {
+    phosh_private_set_exclusive_zone_anchor (phosh_private, priv->layer_surface, priv->exclusive_zone_anchor);
+  }
 
   /* Process all pending events, otherwise we end up sending ack configure
    * to a not yet configured surface */
@@ -432,6 +449,16 @@ phosh_layer_surface_class_init (PhoshLayerSurfaceClass *klass)
       G_MAXINT,
       0,
       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+
+  props[PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE_ANCHOR] =
+    g_param_spec_uint (
+      "exclusive-zone-anchor",
+      "Exclusive zone anchor edge",
+      "The edge to anchor the exclusive zone to",
+      0,
+      G_MAXUINT,
+      0,
+      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   props[PHOSH_LAYER_SURFACE_PROP_MARGIN_LEFT] =
     g_param_spec_int (
