@@ -20,14 +20,21 @@ libpos_vk_deps = [
   cc.find_library('rt', required: false),
 ]
 
+libpos_vk_inc = include_directories('.')
+
 libpos_vk_includes = [
   phosh_inc, proto_inc,
 ]
 
-pos_vk_lib = static_library(
+libpos_vk = static_library(
   'pos-xvk',
   libpos_vk_sources,
   c_args: libpos_vk_cflags,
   dependencies: libpos_vk_deps,
   include_directories: libpos_vk_includes,
   install: false)
+
+libpos_vk_dep = declare_dependency(
+  include_directories: libpos_vk_inc,
+  link_with: libpos_vk,
+)

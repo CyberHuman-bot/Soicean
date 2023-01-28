@@ -45,6 +45,12 @@ if get_option('tools')
   executable('dump-app-list', ['dump-app-list.c'],
              dependencies: phosh_tool_dep)
 
+  if get_option('tests')
+    executable('check-adaptive', ['check-adaptive.c'],
+               include_directories: [test_inc, root_inc, phosh_inc],
+               dependencies: [phosh_tool_dep, phosh_dep, testlib_dep, libpos_vk_dep])
+  endif
+
   if get_option('lockscreen-plugins')
     executable('widget-box', ['widget-box-standalone.c'] + test_stub_deps,
                c_args: ['-DBUILD_DIR="@0@"'.format(meson.build_root()),

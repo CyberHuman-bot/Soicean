@@ -1,0 +1,14 @@
+[app]
+name = shortwave
+exec = flatpak run de.haeckerfelix.Shortwave
+quit = <ctrl>Q
+
+[main]
+shortcuts=
+
+[discover]
+shortcuts=<ctrl>D
+
+[search]
+shortcuts=<ctrl>F
+
