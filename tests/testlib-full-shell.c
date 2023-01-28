@@ -97,21 +97,21 @@ phosh_test_full_shell_thread (gpointer data)
 PhoshTestFullShellFixtureCfg *
 phosh_test_full_shell_fixture_cfg_new (const char *display, const char *log_domains)
 {
-  PhoshTestFullShellFixtureCfg *self = g_new0 (PhoshTestFullShellFixtureCfg, 1);
+  PhoshTestFullShellFixtureCfg *cfg = g_new0 (PhoshTestFullShellFixtureCfg, 1);
 
-  self->display = g_strdup (display);
-  self->log_domains = g_strdup (log_domains);
+  cfg->display = g_strdup (display);
+  cfg->log_domains = g_strdup (log_domains);
 
-  return self;
+  return cfg;
 }
 
 void
-phosh_test_full_shell_fixture_cfg_dispose (PhoshTestFullShellFixtureCfg *self)
+phosh_test_full_shell_fixture_cfg_dispose (PhoshTestFullShellFixtureCfg *cfg)
 {
-  g_clear_pointer (&self->display, g_free);
-  g_clear_pointer (&self->log_domains, g_free);
+  g_clear_pointer (&cfg->display, g_free);
+  g_clear_pointer (&cfg->log_domains, g_free);
 
-  g_free (self);
+  g_free (cfg);
 }
 
 /**
