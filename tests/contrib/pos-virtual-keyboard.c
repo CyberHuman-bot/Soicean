@@ -49,6 +49,7 @@ struct _PosVirtualKeyboard {
 G_DEFINE_TYPE (PosVirtualKeyboard, pos_virtual_keyboard, G_TYPE_OBJECT)
 
 
+#if 0
 static void
 install_keymap (PosVirtualKeyboard *self, const char *keymap, gsize size)
 {
@@ -64,11 +65,13 @@ install_keymap (PosVirtualKeyboard *self, const char *keymap, gsize size)
   close (fd);
   g_debug ("Loaded keymap of %zd bytes", size);
 }
+#endif
 
 
 static void
 install_default_keymap (PosVirtualKeyboard *self)
 {
+#if 0
   const char *keymap;
 
   g_autoptr (GBytes) data = NULL;
@@ -79,6 +82,23 @@ install_default_keymap (PosVirtualKeyboard *self)
   keymap = (char*) g_bytes_get_data (data, &size);
 
   install_keymap (self, keymap, size);
+#else
+  int fd;
+  void *ptr;
+  size_t size;
+
+  fd = open (TEST_DATA_DIR  "/keymap.txt", O_RDONLY);
+  g_assert_cmpint (fd, >=, 0);
+  size = lseek(fd, 0, SEEK_END);
+
+  ptr = mmap (NULL, size, PROT_READ, MAP_SHARED, fd, 0);
+  g_assert_true (ptr != (void *)-1);
+
+  zwp_virtual_keyboard_v1_keymap(self->virtual_keyboard,
+                                 WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1,
+                                 fd, size);
+  close (fd);
+#endif
 }
 
 
@@ -88,6 +108,7 @@ set_xkb_keymap (PosVirtualKeyboard *self,
                 const gchar        *variant,
                 const gchar        *options)
 {
+#if 0
   struct xkb_rule_names rules = { 0 };
   struct xkb_context *context = NULL;
   struct xkb_keymap *keymap = NULL;
@@ -127,6 +148,8 @@ out:
   }
 
   xkb_keymap_unref (keymap);
+#endif
+  install_default_keymap (self);
 }
 
 static void

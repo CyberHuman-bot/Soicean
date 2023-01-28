@@ -6,6 +6,11 @@ libpos_vk_sources = files(
   'pos-virtual-keyboard.c',
 )
 
+# TODO: Fix this in phosh-osk-stub:
+libpos_vk_cflags = [
+  '-DTEST_DATA_DIR="@0@/../data"'.format(meson.current_source_dir()),
+]
+
 libpos_vk_deps = [
   gio_dep,
   gtk_dep,
@@ -22,6 +27,7 @@ libpos_vk_includes = [
 pos_vk_lib = static_library(
   'pos-xvk',
   libpos_vk_sources,
+  c_args: libpos_vk_cflags,
   dependencies: libpos_vk_deps,
   include_directories: libpos_vk_includes,
   install: false)
