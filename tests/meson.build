@@ -73,11 +73,12 @@ testlib_sources = [
   'testlib-emergency-calls.c'
 ]
 
+test_inc = include_directories('.')
 testlib = static_library('phoshtest', testlib_sources,
   dependencies: [phosh_deps, phosh_tool_dep],
   c_args: test_cflags)
 testlib_dep = declare_dependency(
-  include_directories: include_directories('.'),
+  include_directories: test_inc,
   dependencies: phosh_tool_dep,
   link_with: testlib)
 
