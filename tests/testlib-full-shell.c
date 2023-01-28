@@ -99,11 +99,8 @@ phosh_test_full_shell_fixture_cfg_new (const char *display, const char *log_doma
 {
   PhoshTestFullShellFixtureCfg *self = g_new0 (PhoshTestFullShellFixtureCfg, 1);
 
-  if (display)
-    self->display = g_strdup (display);
-
-  if (log_domains)
-    self->log_domains = g_strdup (log_domains);
+  self->display = g_strdup (display);
+  self->log_domains = g_strdup (log_domains);
 
   return self;
 }
