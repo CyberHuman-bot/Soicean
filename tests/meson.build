@@ -14,6 +14,7 @@ if get_option('tests')
 
 subdir('system')
 subdir('user')
+subdir('contrib')
 
 screenshot_langs = ['ar_AE.UTF-8', 'de_DE.UTF-8', 'ja_JP.UTF-8', 'uk_UA.UTF-8']
 
