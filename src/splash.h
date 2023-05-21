@@ -24,5 +24,7 @@ struct _PhoshSplashClass {
 };
 
 
-GtkWidget *phosh_splash_new (GDesktopAppInfo *info, gboolean prefer_dark);
+GtkWidget *phosh_splash_new (GDesktopAppInfo *info,
+                             gboolean         prefer_dark,
+                             GdkRectangle    *button_rect);
 void       phosh_splash_hide (PhoshSplash *self);
