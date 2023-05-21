@@ -271,6 +271,7 @@ on_app_launch_started (LaunchData        *launch_data,
 {
   g_autofree char *startup_id = NULL;
   PhoshAppState *state;
+  GdkRectangle *pos;
   PhoshAppTracker *self = launch_data->self;
 
   g_return_if_fail (G_IS_DESKTOP_APP_INFO (info));
@@ -303,14 +304,20 @@ on_app_launch_started (LaunchData        *launch_data,
                                self);
   g_hash_table_insert (self->apps, g_steal_pointer (&startup_id), state);
 
-  g_debug ("Launch started for app '%s' with startup id: '%s'",
+  pos = &launch_data->pos;
+  g_debug ("Launch started for app '%s' with startup id: '%s', @%d,%d %dx%d",
            g_app_info_get_name (G_APP_INFO (info)),
-           state->startup_id);
+           state->startup_id,
+           pos ? pos->x : 0,
+           pos ? pos->y : 0,
+           pos ? pos->width : 0,
+           pos ? pos->height : 0);
 
   g_signal_emit (self, signals[APP_LAUNCH_STARTED],
                  g_quark_from_static_string ("self"),
                  info,
-                 state->startup_id);
+                 state->startup_id,
+                 pos);
 }
 
 
@@ -574,15 +581,15 @@ phosh_app_tracker_class_init (PhoshAppTrackerClass *klass)
                                               G_TYPE_FROM_CLASS (klass),
                                               G_SIGNAL_RUN_LAST | G_SIGNAL_DETAILED,
                                               0, NULL, NULL,
-                                              _phosh_marshal_VOID__OBJECT_STRING,
+                                              _phosh_marshal_VOID__OBJECT_STRING_BOXED,
                                               G_TYPE_NONE,
-                                              2,
+                                              3,
                                               G_TYPE_APP_INFO,
-                                              G_TYPE_STRING);
+                                              G_TYPE_STRING,
+                                              GDK_TYPE_RECTANGLE | G_SIGNAL_TYPE_STATIC_SCOPE);
   g_signal_set_va_marshaller (signals[APP_LAUNCH_STARTED],
                               G_TYPE_FROM_CLASS (klass),
-                              _phosh_marshal_VOID__OBJECT_STRINGv);
-
+                              _phosh_marshal_VOID__OBJECT_STRING_BOXEDv);
 
   /**
    * PhoshAppTracker::app-launched:

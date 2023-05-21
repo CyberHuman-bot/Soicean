@@ -162,6 +162,7 @@ static void
 on_app_launch_started (PhoshSplashManager *self,
                        GDesktopAppInfo    *info,
                        const char         *startup_id,
+                       GdkRectangle       *pos,
                        PhoshAppTracker    *tracker)
 {
   GtkWidget *splash;
