@@ -225,7 +225,7 @@ activate_cb (PhoshAppGridButton *self)
 
   g_return_if_fail (PHOSH_IS_APP_TRACKER (app_tracker));
 
-  phosh_app_tracker_launch_app_info (app_tracker, priv->info);
+  phosh_app_tracker_launch_app_info (app_tracker, priv->info, NULL);
   g_signal_emit (self, signals[APP_LAUNCHED], 0, priv->info);
 }
 

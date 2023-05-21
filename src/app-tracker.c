@@ -100,6 +100,7 @@ G_DEFINE_TYPE (PhoshAppTracker, phosh_app_tracker, G_TYPE_OBJECT)
 
 typedef struct {
   PhoshAppTracker     *self;
+  GdkRectangle         pos;
 } LaunchData;
 
 
@@ -697,8 +698,9 @@ phosh_app_tracker_new (void)
   return PHOSH_APP_TRACKER (g_object_new (PHOSH_TYPE_APP_TRACKER, NULL));
 }
 
+
 void
-phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
+phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info, GdkRectangle *pos)
 {
   g_autoptr (GdkAppLaunchContext) context = NULL;
   g_autoptr (GError) error = NULL;
@@ -727,6 +729,8 @@ phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
 
   launch_data = g_new0 (LaunchData, 1);
   launch_data->self = self;
+  if (pos)
+    launch_data->pos = *pos;
 
   g_signal_connect_swapped (G_APP_LAUNCH_CONTEXT (context),
                             "launch-started",
