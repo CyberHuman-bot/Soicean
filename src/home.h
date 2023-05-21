@@ -13,8 +13,6 @@
 
 #define PHOSH_TYPE_HOME (phosh_home_get_type())
 
-#define PHOSH_HOME_BAR_HEIGHT 15
-
 /**
  * PhoshHomeState:
  * @PHOSH_HOME_STATE_FOLDED: Only home button is visible
