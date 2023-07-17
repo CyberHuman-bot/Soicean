@@ -39,6 +39,7 @@ void       phosh_app_grid_reset (PhoshAppGrid *self);
 void       phosh_app_grid_focus_search (PhoshAppGrid *self);
 gboolean   phosh_app_grid_handle_search (PhoshAppGrid *self, GdkEvent *event);
 void       phosh_app_grid_set_filter_adaptive (PhoshAppGrid *self, gboolean enable);
+gboolean   phosh_app_grid_get_scrolled (PhoshAppGrid *self);
 
 
 G_END_DECLS
