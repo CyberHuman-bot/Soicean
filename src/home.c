@@ -55,11 +55,13 @@ struct _PhoshHome
 {
   PhoshDragSurface parent;
 
+  GtkWidget *revealer_overview;
   GtkWidget *arrow_home;
   GtkWidget *revealer_osk;
+  GtkWidget *stack_home;
   GtkWidget *overview;
-  guint      debounce_handle;
-  gboolean   focus_app_search;
+  GtkWidget *evbox_app_grid;
+  GtkWidget *app_grid;
 
   PhoshHomeState state;
 
@@ -76,16 +78,13 @@ G_DEFINE_TYPE(PhoshHome, phosh_home, PHOSH_TYPE_DRAG_SURFACE);
 
 
 static void
-phosh_home_update_osk_button (PhoshHome *self)
+phosh_home_update_overview_button (PhoshHome *self)
 {
-  gboolean visible = FALSE;
   PhoshDragSurfaceState drag_state = phosh_drag_surface_get_drag_state (PHOSH_DRAG_SURFACE (self));
+  gboolean visible = (self->state == PHOSH_HOME_STATE_FOLDED &&
+                      drag_state != PHOSH_DRAG_SURFACE_STATE_DRAGGED);
 
-  if (self->osk_enabled && self->state == PHOSH_HOME_STATE_FOLDED &&
-      drag_state != PHOSH_DRAG_SURFACE_STATE_DRAGGED)
-    visible = TRUE;
-
-  gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer_osk), visible);
+  gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer_overview), visible);
 }
 
 
@@ -104,7 +103,7 @@ phosh_home_set_property (GObject *object,
       break;
     case PROP_OSK_ENABLED:
       self->osk_enabled = g_value_get_boolean (value);
-      phosh_home_update_osk_button (self);
+      gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer_osk), self->osk_enabled);
       g_object_notify_by_pspec (G_OBJECT (self), props[PROP_OSK_ENABLED]);
       break;
     default:
@@ -139,31 +138,16 @@ phosh_home_get_property (GObject *object,
 static void
 update_drag_handle (PhoshHome *self, gboolean commit)
 {
-  gboolean success;
   gint handle = 0;
-  PhoshAppGrid *app_grid;
-  gboolean arrow_visible = TRUE;
   PhoshDragSurfaceDragMode drag_mode = PHOSH_DRAG_SURFACE_DRAG_MODE_HANDLE;
-  PhoshDragSurfaceState drag_state = phosh_drag_surface_get_drag_state (PHOSH_DRAG_SURFACE (self));
 
-  /* Update the handle's arrow and dragability */
-  if (phosh_overview_has_running_activities (PHOSH_OVERVIEW (self->overview)) == FALSE &&
-    self->state == PHOSH_HOME_STATE_UNFOLDED && drag_state != PHOSH_DRAG_SURFACE_STATE_DRAGGED) {
-    arrow_visible = FALSE;
+  /* Forbid dragging the surface */
+  if (phosh_app_grid_get_scrolled(PHOSH_APP_GRID (self->app_grid)))
     drag_mode = PHOSH_DRAG_SURFACE_DRAG_MODE_NONE;
-  }
-  gtk_widget_set_visible (GTK_WIDGET (self->arrow_home), arrow_visible);
   phosh_drag_surface_set_drag_mode (PHOSH_DRAG_SURFACE (self), drag_mode);
 
   /* Update handle size */
-  app_grid = phosh_overview_get_app_grid (PHOSH_OVERVIEW (self->overview));
-  success = gtk_widget_translate_coordinates (GTK_WIDGET (app_grid),
-                                              GTK_WIDGET (self),
-                                              0, 0, NULL, &handle);
-  if (!success) {
-    g_warning ("Failed to get handle position");
-    handle = PHOSH_HOME_BUTTON_HEIGHT;
-  }
+  handle = gtk_widget_get_allocated_height (GTK_WIDGET (self));
 
   g_debug ("Drag Handle: %d", handle);
   phosh_drag_surface_set_drag_handle (PHOSH_DRAG_SURFACE (self), handle);
@@ -224,36 +208,30 @@ osk_clicked_cb (PhoshHome *self, GtkButton *btn)
 
 
 static void
-fold_cb (PhoshHome *self, PhoshOverview *overview)
+fold_cb (PhoshHome *self)
 {
   g_return_if_fail (PHOSH_IS_HOME (self));
-  g_return_if_fail (PHOSH_IS_OVERVIEW (overview));
 
   phosh_home_set_state (self, PHOSH_HOME_STATE_FOLDED);
 }
 
 
-static gboolean
-delayed_handle_resize (gpointer data)
+static void
+overview_clicked_cb (PhoshHome *self, GtkButton *btn)
 {
-  PhoshHome *self = PHOSH_HOME (data);
+  g_return_if_fail (PHOSH_IS_HOME (self));
+  g_return_if_fail (GTK_IS_BUTTON (btn));
 
-  self->debounce_handle = 0;
-  update_drag_handle (self, TRUE);
-  return G_SOURCE_REMOVE;
+  gtk_stack_set_visible_child (GTK_STACK (self->stack_home), self->overview);
+  phosh_home_set_state (self, PHOSH_HOME_STATE_UNFOLDED);
 }
 
 
 static void
-on_has_activities_changed (PhoshHome *self)
+on_app_grid_scrolled_changed (PhoshHome *self)
 {
   g_return_if_fail (PHOSH_IS_HOME (self));
-
-  /* TODO: we need to debounce the handle resize a little until all
-     the queued resizing is done, would be nicer to have that tied to
-     a signal */
-  self->debounce_handle = g_timeout_add (200, delayed_handle_resize, self);
-  g_source_set_name_by_id (self->debounce_handle, "[phosh] delayed_handle_resize");
+  update_drag_handle (self, FALSE);
 }
 
 
@@ -280,7 +258,7 @@ window_key_press_event_cb (PhoshHome *self, GdkEvent *event, gpointer data)
       break;
     default:
       /* Focus search when typing */
-      ret = phosh_overview_handle_search (PHOSH_OVERVIEW (self->overview), event);
+      ret = phosh_app_grid_handle_search (PHOSH_APP_GRID (self->app_grid), event);
   }
 
   return ret;
@@ -298,6 +276,9 @@ toggle_overview_action (GSimpleAction *action, GVariant *param, gpointer data)
   state = self->state == PHOSH_HOME_STATE_UNFOLDED ?
     PHOSH_HOME_STATE_FOLDED : PHOSH_HOME_STATE_UNFOLDED;
   phosh_home_set_state (self, state);
+
+  if (state == PHOSH_HOME_STATE_UNFOLDED)
+    gtk_stack_set_visible_child (GTK_STACK (self->stack_home), self->overview);
 }
 
 
@@ -315,7 +296,7 @@ toggle_application_view_action (GSimpleAction *action, GVariant *param, gpointer
 
   /* Focus app search once unfolded */
   if (state == PHOSH_HOME_STATE_UNFOLDED)
-    self->focus_app_search = TRUE;
+    phosh_app_grid_focus_search (PHOSH_APP_GRID (self->app_grid));
 }
 
 static void
@@ -403,18 +384,16 @@ on_drag_state_changed (PhoshHome *self)
     state = PHOSH_HOME_STATE_UNFOLDED;
     kbd_interactivity = TRUE;
     phosh_arrow_set_progress (PHOSH_ARROW (self->arrow_home), 1.0);
-    if (self->focus_app_search) {
-      phosh_overview_focus_app_search (PHOSH_OVERVIEW (self->overview));
-      self->focus_app_search = FALSE;
-    }
     break;
   case PHOSH_DRAG_SURFACE_STATE_FOLDED:
     state = PHOSH_HOME_STATE_FOLDED;
     phosh_arrow_set_progress (PHOSH_ARROW (self->arrow_home), 0.0);
     break;
   case PHOSH_DRAG_SURFACE_STATE_DRAGGED:
-    if (self->state == PHOSH_HOME_STATE_FOLDED)
+    if (self->state == PHOSH_HOME_STATE_FOLDED) {
+      phosh_app_grid_reset (PHOSH_APP_GRID (self->app_grid));
       phosh_overview_reset (PHOSH_OVERVIEW (self->overview));
+    }
     break;
   default:
     g_return_if_reached ();
@@ -423,10 +402,12 @@ on_drag_state_changed (PhoshHome *self)
 
   if (self->state != state) {
     self->state = state;
+    if (self->state == PHOSH_HOME_STATE_FOLDED)
+      gtk_stack_set_visible_child (GTK_STACK (self->stack_home), self->evbox_app_grid);
     g_object_notify_by_pspec (G_OBJECT (self), props[PROP_HOME_STATE]);
   }
 
-  phosh_home_update_osk_button (self);
+  phosh_home_update_overview_button (self);
 
   phosh_layer_surface_set_kbd_interactivity (PHOSH_LAYER_SURFACE (self), kbd_interactivity);
   update_drag_handle (self, FALSE);
@@ -472,7 +453,6 @@ phosh_home_dispose (GObject *object)
                                                        self->action_names);
     g_clear_pointer (&self->action_names, g_strfreev);
   }
-  g_clear_handle_id (&self->debounce_handle, g_source_remove);
 
   G_OBJECT_CLASS (phosh_home_parent_class)->dispose (object);
 }
@@ -517,17 +497,23 @@ phosh_home_class_init (PhoshHomeClass *klass)
   g_type_ensure (PHOSH_TYPE_ARROW);
   g_type_ensure (PHOSH_TYPE_OSK_BUTTON);
   g_type_ensure (PHOSH_TYPE_OVERVIEW);
+  g_type_ensure (PHOSH_TYPE_APP_GRID);
 
   gtk_widget_class_set_template_from_resource (widget_class,
                                                "/sm/puri/phosh/ui/home.ui");
+  gtk_widget_class_bind_template_child (widget_class, PhoshHome, revealer_overview);
   gtk_widget_class_bind_template_child (widget_class, PhoshHome, arrow_home);
   gtk_widget_class_bind_template_child (widget_class, PhoshHome, revealer_osk);
   gtk_widget_class_bind_template_child (widget_class, PhoshHome, click_gesture);
+  gtk_widget_class_bind_template_child (widget_class, PhoshHome, stack_home);
   gtk_widget_class_bind_template_child (widget_class, PhoshHome, overview);
+  gtk_widget_class_bind_template_child (widget_class, PhoshHome, app_grid);
+  gtk_widget_class_bind_template_child (widget_class, PhoshHome, evbox_app_grid);
   gtk_widget_class_bind_template_callback (widget_class, fold_cb);
   gtk_widget_class_bind_template_callback (widget_class, on_home_released);
-  gtk_widget_class_bind_template_callback (widget_class, on_has_activities_changed);
+  gtk_widget_class_bind_template_callback (widget_class, on_app_grid_scrolled_changed);
   gtk_widget_class_bind_template_callback (widget_class, osk_clicked_cb);
+  gtk_widget_class_bind_template_callback (widget_class, overview_clicked_cb);
   gtk_widget_class_bind_template_callback (widget_class, window_key_press_event_cb);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-home");
@@ -542,7 +528,9 @@ phosh_home_init (PhoshHome *self)
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
-  phosh_home_update_osk_button (self);
+  phosh_home_update_overview_button (self);
+  gtk_stack_set_visible_child (GTK_STACK (self->stack_home), self->evbox_app_grid);
+  gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer_osk), self->osk_enabled);
 
   /* Adjust margins and folded state on size changes */
   g_signal_connect (self, "configure-event", G_CALLBACK (on_configure_event), NULL);
@@ -611,4 +599,13 @@ phosh_home_get_overview (PhoshHome *self)
   g_return_val_if_fail (PHOSH_IS_HOME (self), NULL);
 
   return PHOSH_OVERVIEW (self->overview);
+}
+
+
+PhoshAppGrid*
+phosh_home_get_app_grid (PhoshHome *self)
+{
+  g_return_val_if_fail (PHOSH_IS_HOME (self), NULL);
+
+  return PHOSH_APP_GRID (self->app_grid);
 }

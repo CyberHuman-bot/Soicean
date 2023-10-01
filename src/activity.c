@@ -231,6 +231,21 @@ get_scale (PhoshActivity *self)
   return scale;
 }
 
+
+static void
+draw_rounded_rectangle(cairo_t *cr, double x, double y, double width, double height, double radius)
+{
+  double degrees = M_PI / 180.0;
+
+  cairo_new_sub_path(cr);
+  cairo_arc(cr, x + width - radius, y + radius, radius, -90 * degrees, 0 * degrees);
+  cairo_arc(cr, x + width - radius, y + height - radius, radius, 0 * degrees, 90 * degrees);
+  cairo_arc(cr, x + radius, y + height - radius, radius, 90 * degrees, 180 * degrees);
+  cairo_arc(cr, x + radius, y + radius, radius, 180 * degrees, 270 * degrees);
+  cairo_close_path(cr);
+}
+
+
 static gboolean
 draw_cb (PhoshActivity *self, cairo_t *cairo, GtkDrawingArea *area)
 {
@@ -259,8 +274,9 @@ draw_cb (PhoshActivity *self, cairo_t *cairo, GtkDrawingArea *area)
   cairo_scale (cairo, scale, scale);
 
   x = (width - image_width * scale) / 2.0 / scale;
+  y = (height - image_height * scale) / 2.0 / scale;
 
-  cairo_rectangle (cairo, x, y, image_width, image_height);
+  draw_rounded_rectangle (cairo, x, y, image_width, image_height, 10);
   cairo_set_source_surface (cairo, priv->surface, x, y);
   cairo_fill (cairo);
 
@@ -381,6 +397,7 @@ phosh_activity_get_preferred_width_for_height (GtkWidget *widget,
   int box_smallest = 0;
   int size;
   int parent_nat;
+  int parent_width;
   int margin_start, margin_end, margin_top, margin_bottom;
   double aspect_ratio;
 
@@ -402,6 +419,10 @@ phosh_activity_get_preferred_width_for_height (GtkWidget *widget,
 
   aspect_ratio = (double) priv->win_width / priv->win_height;
   size = MAX (smallest, (height - margin_top - margin_bottom) * aspect_ratio) + margin_start + margin_end;
+
+  phosh_shell_get_usable_area (phosh_shell_get_default (), NULL, NULL, &parent_width, NULL);
+  //parent_width = gtk_widget_get_allocated_width (gtk_widget_get_parent (widget));
+  size = MIN (size, parent_width * 0.7);
 
   if (min)
     *min = size;
@@ -655,7 +676,7 @@ phosh_activity_set_thumbnail (PhoshActivity *self, PhoshThumbnail *thumbnail)
 {
   PhoshActivityPrivate *priv;
   void *data;
-  guint w, width, height, stride, margin;
+  guint h, width, height, stride, margin, preview_margin;
   float scale;
 
   g_return_if_fail (PHOSH_IS_ACTIVITY (self));
@@ -673,11 +694,13 @@ phosh_activity_set_thumbnail (PhoshActivity *self, PhoshThumbnail *thumbnail)
 
   gtk_style_context_remove_class (gtk_widget_get_style_context (GTK_WIDGET (self)), "phosh-empty");
 
-  /* Make sure the close button is over the thumbnail */
-  w = gtk_widget_get_allocated_width (GTK_WIDGET (self));
+  /* Make sure the close button and icon are over the thumbnail */
+  h = gtk_widget_get_allocated_height (GTK_WIDGET (self));
   scale = get_scale (self);
-  margin = w ? (w - (width * scale)) / 2 : 0;
-  gtk_widget_set_margin_end (priv->btn_close, margin);
+  preview_margin = gtk_widget_get_margin_bottom (priv->preview);
+  margin = h ? (h - (height * scale) - preview_margin) / 2 : 0;
+  gtk_widget_set_margin_top (priv->btn_close, margin);
+  gtk_widget_set_margin_bottom (priv->icon, margin);
 
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
@@ -686,8 +709,15 @@ void
 phosh_activity_get_thumbnail_allocation (PhoshActivity *self, GtkAllocation *allocation)
 {
   PhoshActivityPrivate *priv;
+  int margin_start, margin_end, margin_top, margin_bottom;
   g_return_if_fail (PHOSH_IS_ACTIVITY (self));
   g_return_if_fail (allocation);
   priv = phosh_activity_get_instance_private (self);
   *allocation = priv->allocation;
+  margin_start = gtk_widget_get_margin_start (priv->preview);
+  margin_end = gtk_widget_get_margin_end (priv->preview);
+  margin_top = gtk_widget_get_margin_top (priv->preview);
+  margin_bottom = gtk_widget_get_margin_bottom (priv->preview);
+  allocation->height -= (margin_top + margin_bottom);
+  allocation->width -= (margin_start + margin_end);
 }

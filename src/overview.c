@@ -11,8 +11,6 @@
 #include "phosh-config.h"
 
 #include "activity.h"
-#include "app-grid-button.h"
-#include "app-grid.h"
 #include "overview.h"
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 #include "phosh-private-client-protocol.h"
@@ -31,18 +29,14 @@
 /**
  * PhoshOverview:
  *
- * The overview shows running apps and the app grid to launch new
- * applications.
+ * The overview shows running apps
  *
- * The #PhoshOverview shows running apps (#PhoshActivity) and
- * the app grid (#PhoshAppGrid) to launch new applications.
+ * The #PhoshOverview shows running apps (#PhoshActivity)
  */
 
 enum {
-  ACTIVITY_LAUNCHED,
   ACTIVITY_RAISED,
   ACTIVITY_CLOSED,
-  SELECTION_ABORTED,
   N_SIGNALS
 };
 static guint signals[N_SIGNALS] = { 0 };
@@ -57,9 +51,9 @@ static GParamSpec *props[LAST_PROP];
 
 typedef struct
 {
-  /* Running activities */
+  GtkWidget *stack_overview;
+  GtkWidget *page_empty_activities;
   GtkWidget *carousel_running_activities;
-  GtkWidget *app_grid;
   PhoshActivity *activity;
 
   int       has_activities;
@@ -160,9 +154,11 @@ static void
 on_activity_closed (PhoshOverview *self, PhoshActivity *activity)
 {
   PhoshToplevel *toplevel;
+  PhoshOverviewPrivate *priv;
 
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
   g_return_if_fail (PHOSH_IS_ACTIVITY (activity));
+  priv = phosh_overview_get_instance_private (self);
 
   toplevel = g_object_get_data (G_OBJECT (activity), "toplevel");
   g_return_if_fail (PHOSH_IS_TOPLEVEL (toplevel));
@@ -174,6 +170,8 @@ on_activity_closed (PhoshOverview *self, PhoshActivity *activity)
   phosh_toplevel_close (toplevel);
   phosh_trigger_feedback ("window-close");
   g_signal_emit (self, signals[ACTIVITY_CLOSED], 0);
+  if (priv->activity == activity)
+    priv->activity = NULL;
 }
 
 
@@ -208,7 +206,6 @@ on_toplevel_activated_changed (PhoshToplevel *toplevel, GParamSpec *pspec, Phosh
   if (phosh_toplevel_is_activated (toplevel)) {
     activity = find_activity_by_toplevel (overview, toplevel);
     priv->activity = activity;
-    scroll_to_activity (overview, activity);
   }
 }
 
@@ -254,8 +251,10 @@ on_activity_has_focus_changed (PhoshOverview *self, GParamSpec *pspec, PhoshActi
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
   priv = phosh_overview_get_instance_private (self);
 
-  if (gtk_widget_has_focus (GTK_WIDGET (activity)))
+  if (gtk_widget_has_focus (GTK_WIDGET (activity))) {
+    request_thumbnail (activity, get_toplevel_from_activity (activity));
     hdy_carousel_scroll_to (HDY_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (activity));
+  }
 }
 
 
@@ -302,7 +301,6 @@ add_activity (PhoshOverview *self, PhoshToplevel *toplevel)
   phosh_connect_feedback (activity);
 
   if (phosh_toplevel_is_activated (toplevel)) {
-    scroll_to_activity (self, PHOSH_ACTIVITY (activity));
     priv->activity = PHOSH_ACTIVITY (activity);
   }
 }
@@ -319,7 +317,7 @@ get_running_activities (PhoshOverview *self)
 
   priv->has_activities = !!toplevels_num;
   if (toplevels_num == 0)
-    gtk_widget_hide (priv->carousel_running_activities);
+    gtk_stack_set_visible_child (GTK_STACK (priv->stack_overview), priv->page_empty_activities);
 
   for (guint i = 0; i < toplevels_num; i++) {
     PhoshToplevel *toplevel = phosh_toplevel_manager_get_toplevel (toplevel_manager, i);
@@ -345,19 +343,17 @@ toplevel_changed_cb (PhoshOverview        *self,
                      PhoshToplevel        *toplevel,
                      PhoshToplevelManager *manager)
 {
-  PhoshActivity *activity;
+  //PhoshActivity *activity;
 
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
   g_return_if_fail (PHOSH_IS_TOPLEVEL (toplevel));
   g_return_if_fail (PHOSH_IS_TOPLEVEL_MANAGER (manager));
 
-  if (phosh_shell_get_state (phosh_shell_get_default ()) & PHOSH_STATE_OVERVIEW)
-    return;
-
-  activity = find_activity_by_toplevel (self, toplevel);
-  g_return_if_fail (activity);
-
-  request_thumbnail (activity, toplevel);
+/*   if (phosh_shell_get_state (phosh_shell_get_default ()) & PHOSH_STATE_OVERVIEW) {
+    activity = find_activity_by_toplevel (self, toplevel);
+    g_return_if_fail (activity);
+    request_thumbnail (activity, toplevel);
+  } */
 }
 
 
@@ -378,7 +374,10 @@ num_toplevels_cb (PhoshOverview        *self,
     return;
 
   priv->has_activities = has_activities;
-  gtk_widget_set_visible (priv->carousel_running_activities, has_activities);
+  if (has_activities)
+    gtk_stack_set_visible_child (GTK_STACK (priv->stack_overview), priv->carousel_running_activities);
+  else
+    gtk_stack_set_visible_child (GTK_STACK (priv->stack_overview), priv->page_empty_activities);
   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_HAS_ACTIVITIES]);
 }
 
@@ -407,23 +406,11 @@ phosh_overview_size_allocate (GtkWidget     *widget,
 
 
 static void
-app_launched_cb (PhoshOverview *self,
-                 GAppInfo      *info,
-                 GtkWidget     *widget)
-{
-  g_return_if_fail (PHOSH_IS_OVERVIEW (self));
-
-  g_signal_emit (self, signals[ACTIVITY_LAUNCHED], 0);
-}
-
-
-static void
 page_changed_cb (PhoshOverview *self,
                  guint          index,
                  HdyCarousel   *carousel)
 {
   PhoshActivity *activity;
-  PhoshToplevel *toplevel;
   g_autoptr (GList) list = NULL;
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
   g_return_if_fail (HDY_IS_CAROUSEL (carousel));
@@ -438,8 +425,7 @@ page_changed_cb (PhoshOverview *self,
 
   list = gtk_container_get_children (GTK_CONTAINER (carousel));
   activity = PHOSH_ACTIVITY (g_list_nth_data (list, index));
-  toplevel = get_toplevel_from_activity (activity);
-  phosh_toplevel_activate (toplevel, phosh_wayland_get_wl_seat (phosh_wayland_get_default ()));
+  request_thumbnail (activity, get_toplevel_from_activity (activity));
 
   if (!gtk_widget_has_focus (GTK_WIDGET (activity)))
     gtk_widget_grab_focus (GTK_WIDGET (activity));
@@ -473,8 +459,7 @@ phosh_overview_constructed (GObject *object)
 
   get_running_activities (self);
 
-  g_signal_connect_swapped (priv->app_grid, "app-launched",
-                            G_CALLBACK (app_launched_cb), self);
+  gtk_stack_set_visible_child (GTK_STACK (priv->stack_overview), priv->page_empty_activities);
 
   g_signal_connect_swapped (priv->carousel_running_activities, "page-changed",
                             G_CALLBACK (page_changed_cb), self);
@@ -499,21 +484,14 @@ phosh_overview_class_init (PhoshOverviewClass *klass)
       FALSE,
       G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
-  /* ensure used custom types */
-  PHOSH_TYPE_APP_GRID;
   gtk_widget_class_set_template_from_resource (widget_class,
                                                "/sm/puri/phosh/ui/overview.ui");
 
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, stack_overview);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, page_empty_activities);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, carousel_running_activities);
-  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, app_grid);
 
-  signals[ACTIVITY_LAUNCHED] = g_signal_new ("activity-launched",
-      G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL,
-      NULL, G_TYPE_NONE, 0);
   signals[ACTIVITY_RAISED] = g_signal_new ("activity-raised",
-      G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL,
-      NULL, G_TYPE_NONE, 0);
-  signals[SELECTION_ABORTED] = g_signal_new ("selection-aborted",
       G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL,
       NULL, G_TYPE_NONE, 0);
   signals[ACTIVITY_CLOSED] = g_signal_new ("activity-closed",
@@ -542,57 +520,32 @@ void
 phosh_overview_reset (PhoshOverview *self)
 {
   PhoshOverviewPrivate *priv;
+  g_autoptr (GList) children = NULL;
+  PhoshActivity *activity;
+  guint n_pages;
+
   g_return_if_fail(PHOSH_IS_OVERVIEW (self));
   priv = phosh_overview_get_instance_private (self);
-  phosh_app_grid_reset (PHOSH_APP_GRID (priv->app_grid));
+  n_pages = hdy_carousel_get_n_pages (HDY_CAROUSEL (priv->carousel_running_activities));
 
   if (priv->activity) {
-    gtk_widget_grab_focus (GTK_WIDGET (priv->activity));
-    request_thumbnail (priv->activity, get_toplevel_from_activity (priv->activity));
+    if (n_pages > 1) {
+      activity = PHOSH_ACTIVITY (g_list_nth_data (children, n_pages - 1));
+      if (priv->activity != activity) {
+        /* Move current activity to the end of carousel */
+        /* hdy_carousel_reorder changes only visual order, so need to remove/insert activity */
+        g_object_ref(priv->activity);
+        gtk_container_remove (GTK_CONTAINER (priv->carousel_running_activities), GTK_WIDGET (priv->activity));
+        hdy_carousel_insert (HDY_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (priv->activity), -1);
+        g_object_unref(priv->activity);
+      }
+      /* Scroll to prevous activity */
+      children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
+      activity = PHOSH_ACTIVITY (g_list_nth_data (children, n_pages - 2));
+      request_thumbnail (activity, get_toplevel_from_activity (activity));
+      scroll_to_activity (self, activity);
+    } else {
+      request_thumbnail (priv->activity, get_toplevel_from_activity (priv->activity));
+    }
   }
-}
-
-void
-phosh_overview_focus_app_search (PhoshOverview *self)
-{
-  PhoshOverviewPrivate *priv;
-
-  g_return_if_fail(PHOSH_IS_OVERVIEW (self));
-  priv = phosh_overview_get_instance_private (self);
-  phosh_app_grid_focus_search (PHOSH_APP_GRID (priv->app_grid));
-}
-
-
-gboolean
-phosh_overview_handle_search (PhoshOverview *self, GdkEvent *event)
-{
-  PhoshOverviewPrivate *priv;
-
-  g_return_val_if_fail(PHOSH_IS_OVERVIEW (self), GDK_EVENT_PROPAGATE);
-  priv = phosh_overview_get_instance_private (self);
-  return phosh_app_grid_handle_search (PHOSH_APP_GRID (priv->app_grid), event);
-}
-
-
-gboolean
-phosh_overview_has_running_activities (PhoshOverview *self)
-{
-  PhoshOverviewPrivate *priv;
-
-  g_return_val_if_fail (PHOSH_IS_OVERVIEW (self), FALSE);
-  priv = phosh_overview_get_instance_private (self);
-
-  return priv->has_activities;
-}
-
-
-PhoshAppGrid *
-phosh_overview_get_app_grid (PhoshOverview *self)
-{
-  PhoshOverviewPrivate *priv;
-
-  g_return_val_if_fail (PHOSH_IS_OVERVIEW (self), NULL);
-  priv = phosh_overview_get_instance_private (self);
-
-  return PHOSH_APP_GRID (priv->app_grid);
 }

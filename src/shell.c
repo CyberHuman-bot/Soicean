@@ -23,6 +23,7 @@
 
 #include "phosh-config.h"
 #include "ambient.h"
+#include "app-grid.h"
 #include "drag-surface.h"
 #include "shell.h"
 #include "app-tracker.h"
@@ -373,7 +374,7 @@ panels_create (PhoshShell *self)
     G_CALLBACK(on_home_state_changed),
     self);
 
-  app_grid = phosh_overview_get_app_grid (phosh_home_get_overview (PHOSH_HOME (priv->home)));
+  app_grid = phosh_home_get_app_grid (PHOSH_HOME (priv->home));
   g_object_bind_property (priv->docked_manager,
                           "enabled",
                           app_grid,
@@ -591,14 +592,12 @@ on_num_toplevels_changed (PhoshShell *self, GParamSpec *pspec, PhoshToplevelMana
 static void
 on_toplevel_added (PhoshShell *self, PhoshToplevel *unused, PhoshToplevelManager *toplevel_manager)
 {
-  PhoshShellPrivate *priv;
+  //PhoshShellPrivate *priv;
 
   g_return_if_fail (PHOSH_IS_SHELL (self));
   g_return_if_fail (PHOSH_IS_TOPLEVEL_MANAGER (toplevel_manager));
 
-  priv = phosh_shell_get_instance_private (self);
-  if (phosh_toplevel_manager_get_num_toplevels (toplevel_manager) == 1)
-    phosh_home_set_state (PHOSH_HOME (priv->home), PHOSH_HOME_STATE_FOLDED);
+  //priv = phosh_shell_get_instance_private (self);
 }
 
 

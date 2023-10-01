@@ -27,6 +27,7 @@
 enum {
   PROP_0,
   PROP_FILTER_ADAPTIVE,
+  PROP_SCROLLED,
   PROP_LAST_PROP
 };
 static GParamSpec *props[PROP_LAST_PROP];
@@ -57,6 +58,8 @@ struct _PhoshAppGridPrivate {
   GSimpleActionGroup *actions;
   PhoshAppFilterModeFlags filter_mode;
   guint debounce;
+  GtkAdjustment *adjustment;
+  gboolean scrolled;
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshAppGrid, phosh_app_grid, GTK_TYPE_BOX)
@@ -92,6 +95,9 @@ phosh_app_grid_get_property (GObject    *object,
   switch (property_id) {
   case PROP_FILTER_ADAPTIVE:
     g_value_set_boolean (value, priv->filter_adaptive);
+    break;
+  case PROP_SCROLLED:
+    g_value_set_boolean (value, priv->scrolled);
     break;
   default:
     G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
@@ -338,6 +344,20 @@ create_launcher (gpointer item,
 
 
 static void
+on_scrolled (GtkAdjustment *adjustment, PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
+  gboolean scrolled = gtk_adjustment_get_value (adjustment) > 0.0;
+
+  if (priv->scrolled == scrolled)
+    return;
+
+  priv->scrolled = scrolled;
+  g_object_notify_by_pspec (G_OBJECT (self), props[PROP_SCROLLED]);
+}
+
+
+static void
 phosh_app_grid_init (PhoshAppGrid *self)
 {
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
@@ -384,6 +404,11 @@ phosh_app_grid_init (PhoshAppGrid *self)
   gtk_widget_insert_action_group (GTK_WIDGET (self), "app-grid",
                                   G_ACTION_GROUP (priv->actions));
   action = (GAction*) g_property_action_new ("filter-adaptive", self, "filter-adaptive");
+
+  priv->adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (priv->scrolled_window));
+  g_signal_connect (priv->adjustment, "value-changed",
+                    G_CALLBACK (on_scrolled), self);
+
   g_action_map_add_action (G_ACTION_MAP (priv->actions), action);
 }
 
@@ -432,7 +457,6 @@ static gboolean
 do_search (PhoshAppGrid *self)
 {
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
-  GtkAdjustment *adjustment;
 
   if (priv->search_string && *priv->search_string != '\0') {
     gtk_revealer_set_reveal_child (GTK_REVEALER (priv->favs_revealer), FALSE);
@@ -440,8 +464,7 @@ do_search (PhoshAppGrid *self)
                                  ACTIVE_SEARCH_CLASS);
   } else {
     gtk_revealer_set_reveal_child (GTK_REVEALER (priv->favs_revealer), TRUE);
-    adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (priv->scrolled_window));
-    gtk_adjustment_set_value (adjustment, 0);
+    gtk_adjustment_set_value (priv->adjustment, 0);
     gtk_style_context_remove_class (gtk_widget_get_style_context (priv->apps),
                                     ACTIVE_SEARCH_CLASS);
   }
@@ -584,6 +607,18 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
                           FALSE,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
+  /**
+   * PhoshAppGrid:scrolled:
+   *
+   * Whether the window is scrolled
+   */
+  props[PROP_SCROLLED] =
+    g_param_spec_boolean ("scrolled",
+                          "",
+                          "",
+                          FALSE,
+                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+
   g_object_class_install_properties (object_class, PROP_LAST_PROP, props);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/sm/puri/phosh/ui/app-grid.ui");
@@ -624,17 +659,16 @@ void
 phosh_app_grid_reset (PhoshAppGrid *self)
 {
   PhoshAppGridPrivate *priv;
-  GtkAdjustment *adjustment;
 
   g_return_if_fail (PHOSH_IS_APP_GRID (self));
 
   priv = phosh_app_grid_get_instance_private (self);
 
-  adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (priv->scrolled_window));
-
-  gtk_adjustment_set_value (adjustment, 0);
+  gtk_adjustment_set_value (priv->adjustment, 0);
   gtk_entry_set_text (GTK_ENTRY (priv->search), "");
   g_clear_pointer (&priv->search_string, g_free);
+
+  gtk_widget_grab_focus (priv->scrolled_window);
 }
 
 
@@ -683,4 +717,15 @@ phosh_app_grid_set_filter_adaptive (PhoshAppGrid *self, gboolean enable)
 
   gtk_filter_list_model_refilter (priv->model);
   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_FILTER_ADAPTIVE]);
+}
+
+gboolean
+phosh_app_grid_get_scrolled (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), FALSE);
+  priv = phosh_app_grid_get_instance_private (self);
+
+  return priv->scrolled;
 }
