@@ -281,6 +281,7 @@ phosh_tool_sources = files(
 ) + [
   phosh_monitor_sources,
   phosh_notifications_sources,
+  phosh_search_sources,
 ]
 
 # Headers added here will be introspected and included in the GIR.
@@ -472,6 +473,7 @@ phosh_deps = [
   network_agent_dep,
   upower_glib_dep,
   wayland_client_dep,
+  phosh_search_dep,
   cc.find_library('pam', required: true),
   cc.find_library('m', required: false),
   cc.find_library('rt', required: false),

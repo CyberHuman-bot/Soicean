@@ -63,6 +63,7 @@ src/rotateinfo.c
 src/run-command-dialog.c
 src/run-command-manager.c
 src/screen-saver-manager.c
+src/search/search-result-frame.c
 src/sensor-proxy-manager.c
 src/session-presence.c
 src/settings.c
