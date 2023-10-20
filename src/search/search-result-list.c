@@ -21,7 +21,6 @@
  * A list of #PhoshSearchResultSource containing #PhoshSearchResults
  */
 
-
 enum {
   SIGNAL_EMPTY,
   N_SIGNALS

@@ -432,7 +432,7 @@ static void
 phosh_app_grid_init (PhoshAppGrid *self)
 {
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
-  GtkSortListModel *sorted;
+  g_autoptr (GtkSortListModel) sorted = NULL;
   PhoshFavoriteListModel *favorites;
   g_autoptr (GAction) action = NULL;
 
@@ -457,7 +457,6 @@ phosh_app_grid_init (PhoshAppGrid *self)
                                            search_apps,
                                            self,
                                            NULL);
-  g_object_unref (sorted);
   gtk_flow_box_bind_model (GTK_FLOW_BOX (priv->apps),
                            G_LIST_MODEL (priv->model),
                            create_launcher, self, NULL);

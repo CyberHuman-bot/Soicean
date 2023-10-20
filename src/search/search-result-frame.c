@@ -27,7 +27,6 @@
  * #PhoshSearchResultSource's #PhoshSearchResults
  */
 
-
 struct _PhoshSearchResultFrame {
   GtkListBoxRow            parent;
 
