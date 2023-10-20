@@ -47,6 +47,7 @@ main (int argc, char *argv[])
                 NULL);
 
   win = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   g_signal_connect (win, "delete-event", G_CALLBACK (gtk_main_quit), NULL);
 
   gtk_widget_set_visible (win, TRUE);
