@@ -748,7 +748,7 @@ set_clock_position (PhoshTopPanel *self, PhoshLayoutManager *layout_manager)
     break;
   case PHOSH_LAYOUT_CLOCK_POS_RIGHT:
     gtk_box_pack_end (GTK_BOX (self->box_top_bar), self->lbl_clock, FALSE, FALSE, 0);
-    gtk_box_reorder_child (GTK_BOX (self->box_top_bar), self->lbl_clock, 1);
+    gtk_box_reorder_child (GTK_BOX (self->box_top_bar), self->lbl_clock, 2);
     phosh_util_toggle_style_class (self->lbl_clock, "right", TRUE);
     top_margin = phosh_layout_manager_get_clock_shift (layout_manager);
     break;
