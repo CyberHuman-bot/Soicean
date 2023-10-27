@@ -25,14 +25,10 @@ phosh-top-panel .phosh-topbar-clock {
   font-size: 16px;
 }
 
-/* When moved to the left because of a cutout */
+/* When moved to the right or left because of a cutout */
+phosh-top-panel .phosh-topbar-clock.right ,
 phosh-top-panel .phosh-topbar-clock.left {
   padding-right: 6px;
-}
-
-/* When moved to the right because of a cutout */
-phosh-top-panel .phosh-topbar-clock.right {
-  padding-left: 6px;
 }
 
 phosh-top-panel .phosh-topbar-date {
