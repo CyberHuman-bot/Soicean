@@ -1,0 +1,19 @@
+[app]
+name = gnome-clocks
+exec = /usr/bin/gnome-clocks
+quit = <ctrl>Q
+
+[main]
+shortcuts=
+
+[world]
+shortcuts=<alt>1;
+
+[alarm]
+shortcuts=<alt>2;
+
+[stopwatch]
+shortcuts=<alt>3;
+
+[timer]
+shortcuts=<alt>4;

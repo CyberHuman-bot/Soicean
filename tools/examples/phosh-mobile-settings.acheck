@@ -1,0 +1,22 @@
+[app]
+name = phosh-mobile-settings
+exec = phosh-mobile-settings
+quit = <ctrl>Q
+
+[main]
+shortcuts=
+
+[welcome-tab]
+shortcuts=Tab;Return;
+
+[feedback-tab]
+shortcuts=Return;Tab;Return;
+
+[compositor-tab]
+shortcuts=Return;Tab;Return;
+
+[lockscreen-tab]
+shortcuts=Return;Tab;Return;
+
+[convergence-tab]
+shortcuts=Return;Tab;Return;

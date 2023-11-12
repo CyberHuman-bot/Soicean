@@ -97,24 +97,21 @@ phosh_test_full_shell_thread (gpointer data)
 PhoshTestFullShellFixtureCfg *
 phosh_test_full_shell_fixture_cfg_new (const char *display, const char *log_domains)
 {
-  PhoshTestFullShellFixtureCfg *self = g_new0 (PhoshTestFullShellFixtureCfg, 1);
+  PhoshTestFullShellFixtureCfg *cfg = g_new0 (PhoshTestFullShellFixtureCfg, 1);
 
-  if (display)
-    self->display = g_strdup (display);
+  cfg->display = g_strdup (display);
+  cfg->log_domains = g_strdup (log_domains);
 
-  if (log_domains)
-    self->log_domains = g_strdup (log_domains);
-
-  return self;
+  return cfg;
 }
 
 void
-phosh_test_full_shell_fixture_cfg_dispose (PhoshTestFullShellFixtureCfg *self)
+phosh_test_full_shell_fixture_cfg_dispose (PhoshTestFullShellFixtureCfg *cfg)
 {
-  g_clear_pointer (&self->display, g_free);
-  g_clear_pointer (&self->log_domains, g_free);
+  g_clear_pointer (&cfg->display, g_free);
+  g_clear_pointer (&cfg->log_domains, g_free);
 
-  g_free (self);
+  g_free (cfg);
 }
 
 /**
@@ -145,8 +142,7 @@ phosh_test_full_shell_setup (PhoshTestFullShellFixture *fixture, gconstpointer d
   if (cfg->display)
     g_setenv ("DISPLAY", cfg->display, TRUE);
 
-  if (cfg->log_domains)
-    fixture->log_domains = g_strdup (cfg->log_domains);
+  fixture->log_domains = g_strdup (cfg->log_domains);
 
   /* Run shell in a thread so we can sync call to the DBus interfaces */
   fixture->queue = g_async_queue_new ();

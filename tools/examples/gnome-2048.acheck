@@ -1,0 +1,16 @@
+[app]
+name = gnome-2048
+exec = /usr/games/gnome-2048
+quit = <ctrl>Q
+
+[main]
+shortcuts=
+
+[new-game]
+shortcuts=<ctrl>N;
+
+[about]
+shortcuts=<shift>F1;
+
+[main:2]
+shortcuts=Escape
