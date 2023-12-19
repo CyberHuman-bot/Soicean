@@ -153,8 +153,9 @@ update_drag_handle (PhoshHome *self, gboolean commit)
   PhoshDragSurfaceDragMode drag_mode = PHOSH_DRAG_SURFACE_DRAG_MODE_HANDLE;
   PhoshDragSurfaceState drag_state = phosh_drag_surface_get_drag_state (PHOSH_DRAG_SURFACE (self));
 
-  /* reset osk_toggle_long_press to prevent OSK from unfolding accidently */
+  /* reset powerbar gestures when unfolding */
   gtk_event_controller_reset (GTK_EVENT_CONTROLLER (self->osk_toggle_long_press));
+  gtk_event_controller_reset(GTK_EVENT_CONTROLLER(self->swipe_gesture));
 
   /* Update the handle's arrow and dragability */
   if (phosh_overview_has_running_activities (PHOSH_OVERVIEW (self->overview)) == FALSE &&
@@ -297,10 +298,6 @@ on_home_swiped (GtkGestureSwipe *gesture, double velocity_x, double velocity_y, 
   self = g_object_get_data (G_OBJECT (gesture), "phosh-home");
   g_return_if_fail (PHOSH_IS_HOME (self));
 
-  /* only allow swiping when folded; it doesn't make sense while in the overview */
-  if (phosh_drag_surface_get_drag_state(PHOSH_DRAG_SURFACE (self)) != PHOSH_DRAG_SURFACE_STATE_FOLDED)
-    return;
-
   g_debug("detected swipe on home: velocity_x: %f; velocity_y: %f", velocity_x, velocity_y);
 
   toplevel_manager = phosh_shell_get_toplevel_manager (phosh_shell_get_default ());
@@ -316,9 +313,9 @@ on_home_swiped (GtkGestureSwipe *gesture, double velocity_x, double velocity_y, 
       return;
   }
 
-  if (velocity_x < 0)
+  if (velocity_x < -300)
     toplevel_next = toplevel_active + 1;
-  else if (velocity_x > 0)
+  else if (velocity_x > 300)
     toplevel_next = toplevel_active - 1;
   else
     return;
