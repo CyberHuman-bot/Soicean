@@ -298,7 +298,7 @@ on_home_swiped (GtkGestureSwipe *gesture, double velocity_x, double velocity_y, 
   g_return_if_fail (PHOSH_IS_HOME (self));
 
   /* only allow swiping when folded; it doesn't make sense while in the overview */
-  if (self->state == PHOSH_HOME_STATE_UNFOLDED)
+  if (phosh_drag_surface_get_drag_state(PHOSH_DRAG_SURFACE (self)) != PHOSH_DRAG_SURFACE_STATE_FOLDED)
     return;
 
   g_debug("detected swipe on home: velocity_x: %f; velocity_y: %f", velocity_x, velocity_y);
