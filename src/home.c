@@ -298,6 +298,11 @@ on_home_swiped (GtkGestureSwipe *gesture, double velocity_x, double velocity_y, 
   self = g_object_get_data (G_OBJECT (gesture), "phosh-home");
   g_return_if_fail (PHOSH_IS_HOME (self));
 
+  if (phosh_shell_get_docked (phosh_shell_get_default ())) {
+      g_debug ("ignoring swipe gesture as the device is docked");
+      return;
+  }
+      
   g_debug("detected swipe on home: velocity_x: %f; velocity_y: %f", velocity_x, velocity_y);
 
   toplevel_manager = phosh_shell_get_toplevel_manager (phosh_shell_get_default ());
