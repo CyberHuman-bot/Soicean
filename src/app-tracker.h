@@ -19,5 +19,8 @@ G_DECLARE_FINAL_TYPE (PhoshAppTracker, phosh_app_tracker, PHOSH, APP_TRACKER, GO
 PhoshAppTracker *phosh_app_tracker_new (void);
 void phosh_app_tracker_launch_app_info (PhoshAppTracker *self,
                                         GAppInfo        *info);
+void                    phosh_app_tracker_freeze_scope           (PhoshAppTracker *self,
+                                                                  const char      *app_id,
+                                                                  gboolean         freeze);
 
 G_END_DECLS

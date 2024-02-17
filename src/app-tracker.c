@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021 Purism SPC
+ *               2023-2024 The Phosh Developers
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
@@ -17,6 +18,9 @@
 #include "phosh-marshalers.h"
 #include "util.h"
 
+#include <systemd/sd-bus.h>
+#include <systemd/sd-login.h>
+
 #define GNOME_DESKTOP_USE_UNSTABLE_API
 #include <libgnome-desktop/gnome-systemd.h>
 
@@ -25,6 +29,7 @@
 #include <gio/gdesktopappinfo.h>
 
 #define STARTUP_TIMEOUT 5
+#define KEY_THROTTLED_APPS "throttled-apps"
 
 /**
  * PhoshAppTracker:
@@ -85,6 +90,7 @@ typedef struct  {
   PhoshAppTracker   *tracker;     /* (unowned) */
 } PhoshAppState;
 
+
 struct _PhoshAppTracker {
   GObject          parent;
 
@@ -94,6 +100,12 @@ struct _PhoshAppTracker {
   struct phosh_private_startup_tracker *wl_tracker; /* PhoshPrivate wayland interface */
   GHashTable      *apps;
   GCancellable    *cancel;
+
+  GHashTable      *pids;    /* key: app_id, value: array of pids */
+  guint            unit_removed_id;
+  GStrv            to_throttle;
+  GSettings       *settings;
+
 };
 G_DEFINE_TYPE (PhoshAppTracker, phosh_app_tracker, G_TYPE_OBJECT)
 
@@ -257,6 +269,21 @@ startup_tracker_handle_pid (void                                 *data,
                             const char                           *app_id,
                             guint                                 pid)
 {
+  PhoshAppTracker *self = PHOSH_APP_TRACKER (data);
+  GPtrArray *pids;
+
+  g_debug ("Tracking %s, pid %d", app_id, pid);
+  g_return_if_fail (PHOSH_IS_APP_TRACKER (self));
+  g_return_if_fail (app_id != NULL);
+
+  pids = g_hash_table_lookup (self->pids, app_id);
+  if (pids) {
+    g_ptr_array_add (pids, GUINT_TO_POINTER (pid));
+  } else {
+    pids = g_ptr_array_new ();
+    g_ptr_array_add (pids, GUINT_TO_POINTER (pid));
+    g_hash_table_insert (self->pids, g_strdup (app_id), pids);
+  }
 }
 
 
@@ -416,6 +443,46 @@ on_app_launch_failed (PhoshAppTracker   *self,
 
 
 static void
+on_throttled_apps_setting_changed (PhoshAppTracker *self)
+{
+  g_assert (PHOSH_IS_APP_TRACKER (self));
+
+  g_strfreev (self->to_throttle);
+  self->to_throttle = g_settings_get_strv (self->settings, KEY_THROTTLED_APPS);
+}
+
+
+static void
+on_toplevel_changed (PhoshAppTracker      *self,
+                     PhoshToplevel        *toplevel,
+                     PhoshToplevelManager *toplevel_manager)
+{
+  gboolean freeze;
+  const char *app_id;
+
+  g_return_if_fail (PHOSH_IS_APP_TRACKER (self));
+  g_return_if_fail (PHOSH_IS_TOPLEVEL (toplevel));
+  g_return_if_fail (PHOSH_IS_TOPLEVEL_MANAGER (toplevel_manager));
+
+  freeze = !phosh_toplevel_is_activated (toplevel);
+
+  if (freeze &&
+      phosh_shell_get_docked (phosh_shell_get_default ()) &&
+      !(phosh_shell_get_debug_flags () & PHOSH_SHELL_DEBUG_FLAG_ALWAYS_FREEZE)) {
+    return;
+  }
+
+  app_id = phosh_toplevel_get_app_id (toplevel);
+  g_return_if_fail (app_id);
+
+  if (freeze && !g_strv_contains ((const char *const *)self->to_throttle, app_id))
+    return;
+
+  phosh_app_tracker_freeze_scope (self, app_id, freeze);
+}
+
+
+static void
 on_dbus_app_launched (GDBusConnection *connection,
                       const char      *sender_name,
                       const char      *object_path,
@@ -489,6 +556,25 @@ on_dbus_app_launched (GDBusConnection *connection,
 
 
 static void
+on_systemd_unit_removed (GDBusConnection *connection,
+                         const char      *sender_name,
+                         const char      *object_path,
+                         const char      *interface_name,
+                         const char      *signal_name,
+                         GVariant        *parameters,
+                         PhoshAppTracker *self)
+{
+  const char *scope, *path;
+
+  if (g_strcmp0 (signal_name, "UnitRemoved"))
+    return;
+
+  g_variant_get (parameters, "(&s&o)", &scope, &path);
+  g_debug ("Unit %s %s gone", scope, path);
+}
+
+
+static void
 on_bus_get_finished (GObject         *source_object,
                      GAsyncResult    *res,
                      PhoshAppTracker *self)
@@ -513,6 +599,32 @@ on_bus_get_finished (GObject         *source_object,
                                                       G_DBUS_SIGNAL_FLAGS_NONE,
                                                       (GDBusSignalCallback)on_dbus_app_launched,
                                                       self, NULL);
+  /* Enable more bus signals so we get notified of removed units */
+  /* TODO: async */
+  g_dbus_connection_call_sync (self->session_bus,
+                               "org.freedesktop.systemd1",
+                               "/org/freedesktop/systemd1",
+                               "org.freedesktop.systemd1.Manager",
+                               "Subscribe",
+                               NULL,
+                               NULL,
+                               G_DBUS_CALL_FLAGS_NONE,
+                               -1,
+                               NULL,
+                               &err);
+  if (err) {
+    g_warning ("Cannot track scope removal: %s", err->message);
+    return;
+  }
+  self->unit_removed_id = g_dbus_connection_signal_subscribe (self->session_bus,
+                                                              NULL,
+                                                              "org.freedesktop.systemd1.Manager",
+                                                              "UnitRemoved",
+                                                              "/org/freedesktop/systemd1",
+                                                              NULL,
+                                                              G_DBUS_SIGNAL_FLAGS_NONE,
+                                                              (GDBusSignalCallback)on_systemd_unit_removed,
+                                                              self, NULL);
 }
 
 
@@ -545,7 +657,14 @@ phosh_app_tracker_finalize (GObject *object)
     g_dbus_connection_signal_unsubscribe (self->session_bus, self->dbus_id);
     self->dbus_id = 0;
   }
+  if (self->unit_removed_id) {
+    g_dbus_connection_signal_unsubscribe (self->session_bus,
+                                          self->unit_removed_id);
+    self->unit_removed_id = 0;
+  }
   g_clear_object (&self->session_bus);
+
+  g_clear_pointer (&self->to_throttle, g_strfreev);
 
   G_OBJECT_CLASS (phosh_app_tracker_parent_class)->finalize (object);
 }
@@ -661,10 +780,18 @@ phosh_app_tracker_class_init (PhoshAppTrackerClass *klass)
 
 
 static void
+phosh_pids_free (GPtrArray *pids)
+{
+  g_ptr_array_free (pids, FALSE);
+}
+
+
+static void
 phosh_app_tracker_init (PhoshAppTracker *self)
 {
   PhoshWayland *wl = phosh_wayland_get_default ();
   struct phosh_private *phosh_private = phosh_wayland_get_phosh_private (wl);
+  PhoshToplevelManager *toplevel_manager = phosh_shell_get_toplevel_manager (phosh_shell_get_default ());
   uint32_t version;
 
   self->cancel = g_cancellable_new ();
@@ -672,6 +799,10 @@ phosh_app_tracker_init (PhoshAppTracker *self)
                                       g_str_equal,
                                       g_free,
                                       (GDestroyNotify) phosh_app_state_free);
+  self->pids = g_hash_table_new_full (g_str_hash,
+                                      g_str_equal,
+                                      g_free,
+                                      (GDestroyNotify) phosh_pids_free);
   self->idle_id = g_idle_add ((GSourceFunc)on_idle, self);
   g_source_set_name_by_id (self->idle_id, "[PhoshAppTracker] idle");
 
@@ -687,6 +818,24 @@ phosh_app_tracker_init (PhoshAppTracker *self)
   }
 
   phosh_private_startup_tracker_add_listener (self->wl_tracker, &startup_tracker_listener, self);
+
+  g_signal_connect_object (toplevel_manager,
+                           "toplevel-changed",
+                           G_CALLBACK (on_toplevel_changed),
+                           self,
+                           G_CONNECT_SWAPPED);
+  g_signal_connect_object (toplevel_manager,
+                           "toplevel-added",
+                           G_CALLBACK (on_toplevel_changed),
+                           self,
+                           G_CONNECT_SWAPPED);
+
+  self->settings = g_settings_new ("mobi.phosh.shell");
+  g_signal_connect_swapped (self->settings,
+                            "changed::" KEY_THROTTLED_APPS,
+                            G_CALLBACK (on_throttled_apps_setting_changed),
+                            self);
+  on_throttled_apps_setting_changed (self);
 }
 
 
@@ -748,4 +897,57 @@ phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
                 g_app_info_get_id (info),
                 error->message);
   }
+}
+
+
+void
+phosh_app_tracker_freeze_scope (PhoshAppTracker *self, const char *app_id, gboolean freeze)
+{
+  GPtrArray *pids;
+  g_autoptr (GError) err = NULL;
+  g_autofree char *unit_path = NULL;
+
+  g_return_if_fail (PHOSH_IS_APP_TRACKER (self));
+  g_return_if_fail (app_id);
+
+  pids = g_hash_table_lookup (self->pids, app_id);
+  if (pids == NULL) {
+    g_warning ("No pids found for '%s'", app_id);
+    return;
+  }
+
+  for (int i = 0; i < pids->len && !unit_path; i++) {
+    pid_t pid = GPOINTER_TO_UINT (g_ptr_array_index (pids, i));
+    g_autofree char *unit = NULL;
+
+    if (sd_pid_get_user_unit (pid, &unit) < 0) {
+      g_debug ("Failed to lookup unit for %u", pid);
+      continue;
+    }
+
+    if (sd_bus_path_encode ("/org/freedesktop/systemd1/unit", unit, &unit_path) < 0) {
+      g_debug ("Failed to encode path for %s", unit);
+      continue;
+    }
+  }
+
+  if (unit_path == NULL) {
+    g_warning ("Failed to get unit path for '%s'", app_id);
+    return;
+  }
+
+  g_debug ("Will %s '%s' (unit %s)", freeze ? "freeze" : "thaw", app_id, unit_path);
+  g_dbus_connection_call_sync (self->session_bus,
+                               "org.freedesktop.systemd1",
+                               unit_path,
+                               "org.freedesktop.systemd1.Unit",
+                               freeze ? "Freeze" : "Thaw",
+                               NULL,
+                               NULL,
+                               G_DBUS_CALL_FLAGS_NONE,
+                               -1,
+                               NULL,
+                               &err);
+  if (err)
+    g_warning ("Failed to %s unit %s: %s", freeze ? "freeze" : "thaw", unit_path, err->message);
 }
