@@ -444,7 +444,13 @@ phosh_toplevel_is_fullscreen (PhoshToplevel *self)
 void
 phosh_toplevel_activate (PhoshToplevel *self, struct wl_seat *seat)
 {
+  PhoshAppTracker *app_tracker = phosh_shell_get_app_tracker (phosh_shell_get_default ());
+
   g_return_if_fail (PHOSH_IS_TOPLEVEL (self));
+
+  if (self->app_id)
+    phosh_app_tracker_freeze_scope (app_tracker, self->app_id, FALSE);
+
   zwlr_foreign_toplevel_handle_v1_activate (self->handle, seat);
 }
 
