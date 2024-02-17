@@ -251,9 +251,19 @@ startup_tracker_handle_startup_id (void                                 *data,
 }
 
 
+static void
+startup_tracker_handle_pid (void                                 *data,
+                            struct phosh_private_startup_tracker *startup_tracker,
+                            const char                           *app_id,
+                            guint                                 pid)
+{
+}
+
+
 static const struct phosh_private_startup_tracker_listener startup_tracker_listener = {
   .startup_id = startup_tracker_handle_startup_id,
   .launched = startup_tracker_handle_launched,
+  .pid = startup_tracker_handle_pid,
 };
 
 

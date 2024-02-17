@@ -1,5 +1,5 @@
 <protocol name="phosh">
-  <interface name="phosh_private" version="7">
+  <interface name="phosh_private" version="8">
     <description summary="Phone shell extensions">
       Private protocol between phosh and the compositor.
     </description>
@@ -72,7 +72,7 @@
 
   </interface>
 
-  <interface name="phosh_private_keyboard_event" version="7">
+  <interface name="phosh_private_keyboard_event" version="8">
     <description summary="Interface for additional keyboard events">
       The interface is meant to allow subscription and forwarding of keyboard events.
     </description>
@@ -144,7 +144,7 @@
     </request>
 
     <!-- Version 7 additions -->
-    <event name="accelerator_released_event" since="7">
+    <event name="accelerator_released_event" since="8">
       <description summary="Report an accelerator release">
         The subscribed accelerator has been released.
       </description>
@@ -154,7 +154,7 @@
   </interface>
 
   <!-- application switch/close handling -->
-  <interface name="phosh_private_xdg_switcher" version="7">
+  <interface name="phosh_private_xdg_switcher" version="8">
     <description summary="Interface to list and raise xdg surfaces">
       This interface is unused, ignore. Use wlr-foreign-toplevel-management instead.
     </description>
@@ -196,7 +196,7 @@
   </interface>
 
   <!-- application startup tracking -->
-  <interface name="phosh_private_startup_tracker" version="7">
+  <interface name="phosh_private_startup_tracker" version="8">
     <description summary="Interface to track application startup">
       Allows shells to track application startup.
     </description>
@@ -236,5 +236,13 @@
         The Client should invoke this when done using the interface.
       </description>
     </request>
+
+    <!-- Version 8 additions -->
+    <event name="pid" since="8">
+      <description summary="Report a pid belonging to an app-id"/>
+      <arg name="app_id" type="string" summary="The app-id"/>
+      <arg name="pid" type="uint" summary="The process id"/>
+    </event>
   </interface>
+
 </protocol>
