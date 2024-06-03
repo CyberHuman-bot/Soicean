@@ -4,10 +4,20 @@
   <template class="PhoshNotificationContent" parent="GtkListBoxRow">
     <property name="visible">True</property>
     <child>
-      <object class="GtkBox">
+      <object class="GtkEventBox">
+        <property name="visible">True</property>
+    <child>
+      <object class="PhoshSwipeAwayBin" id="hide_bin">
+        <property name="visible">True</property>
+        <property name="valign">start</property>
+        <property name="allow-negative">True</property>
+        <signal name="removed" handler="removed" swapped="true"/>
+    <child>
+      <object class="GtkBox" id="box">
         <property name="visible">True</property>
         <property name="valign">start</property>
         <property name="orientation">vertical</property>
+        <signal name="motion-notify-event" handler="motion_notify" swapped="true"/>
         <child>
           <object class="GtkBox">
             <property name="visible">True</property>
@@ -78,6 +88,10 @@
             </style>
           </object>
         </child>
+      </object>
+    </child>
+      </object>
+    </child>
       </object>
     </child>
   </template>

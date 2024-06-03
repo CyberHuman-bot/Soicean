@@ -631,6 +631,10 @@ phosh-notification-content .message-area {
   padding: 12px 12px 9px 12px;
 }
 
+phosh-notification-content:active:not(:only-child) .message-area {
+  background-color: shade(@phosh_notification_bg_color, 1.14);
+}
+
 phosh-notification-content .message-area image {
   border-radius: 50%;
 }

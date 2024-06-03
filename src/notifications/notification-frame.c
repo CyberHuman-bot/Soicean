@@ -475,6 +475,23 @@ create_row (gpointer item, gpointer data)
 
 
 static void
+allow_swipe (PhoshNotificationFrame *self,
+             guint                   row_index,
+             gboolean                enabled)
+{
+  PhoshNotificationContent *content;
+  PhoshSwipeAwayBin *content_swipe_bin;
+  GtkListBoxRow* row;
+
+  row = gtk_list_box_get_row_at_index (GTK_LIST_BOX (self->list_notifs), row_index);
+  content = PHOSH_NOTIFICATION_CONTENT (row);
+  content_swipe_bin = phosh_notification_content_get_swipe_away_bin (content);
+
+  phosh_swipe_away_bin_set_enabled (content_swipe_bin, enabled);
+}
+
+
+static void
 items_changed (GListModel             *list,
                guint                   position,
                guint                   removed,
@@ -482,6 +499,7 @@ items_changed (GListModel             *list,
                PhoshNotificationFrame *self)
 {
   g_autoptr (PhoshNotification) notification = NULL;
+  int n_items;
 
   g_return_if_fail (PHOSH_IS_NOTIFICATION_FRAME (self));
 
@@ -500,6 +518,15 @@ items_changed (GListModel             *list,
     g_signal_emit (self, signals[SIGNAL_EMPTY], 0);
 
     return;
+  }
+
+  n_items = g_list_model_get_n_items (self->model);
+
+  if (n_items == 1)
+    allow_swipe (self, 0, FALSE);
+  else if (n_items > 1) {
+    for (int i = 0; i < n_items; i++)
+      allow_swipe (self, i, TRUE);
   }
 
   /* Bind to the new one */

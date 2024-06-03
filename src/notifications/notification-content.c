@@ -10,6 +10,7 @@
 
 #include "phosh-config.h"
 #include "notification-content.h"
+#include "swipe-away-bin.h"
 
 #include <gio/gdesktopappinfo.h>
 
@@ -32,8 +33,11 @@ static GParamSpec *props[LAST_PROP];
 struct _PhoshNotificationContent {
   GtkListBoxRow parent;
 
+  PhoshSwipeAwayBin *hide_bin;
+
   PhoshNotification *notification;
 
+  GtkWidget *box;
   GtkWidget *lbl_summary;
   GtkWidget *lbl_body;
   GtkWidget *img_image;
@@ -221,6 +225,25 @@ on_actions_changed (PhoshNotification        *notification,
 }
 
 
+static gboolean
+motion_notify (PhoshNotificationContent *self,
+               GdkEventMotion           *event)
+{
+  gtk_widget_translate_coordinates (GTK_WIDGET (self->box),
+                                    gtk_widget_get_toplevel (GTK_WIDGET (self)),
+                                    event->x, event->y,
+                                    NULL, NULL);
+
+  return GDK_EVENT_PROPAGATE;
+}
+
+
+static void
+removed (PhoshNotificationContent *self)
+{
+  phosh_notification_close (self->notification, PHOSH_NOTIFICATION_REASON_CLOSED);
+}
+
 
 static void
 phosh_notification_content_set_notification (PhoshNotificationContent *self,
@@ -380,10 +403,15 @@ phosh_notification_content_class_init (PhoshNotificationContentClass *klass)
   gtk_widget_class_set_template_from_resource (widget_class,
                                                "/mobi/phosh/ui/notification-content.ui");
 
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, hide_bin);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, box);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_summary);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_body);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, img_image);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, box_actions);
+
+  gtk_widget_class_bind_template_callback (widget_class, removed);
+  gtk_widget_class_bind_template_callback (widget_class, motion_notify);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-notification-content");
 }
@@ -416,6 +444,8 @@ phosh_notification_content_init (PhoshNotificationContent *self)
   g_autoptr (GActionMap) map = NULL;
 
   self->show_body = TRUE;
+
+  g_type_ensure (PHOSH_TYPE_SWIPE_AWAY_BIN);
 
   map = G_ACTION_MAP (g_simple_action_group_new ());
   g_action_map_add_action_entries (map,
@@ -469,4 +499,20 @@ phosh_notification_content_get_notification (PhoshNotificationContent *self)
   g_return_val_if_fail (PHOSH_IS_NOTIFICATION_CONTENT (self), NULL);
 
   return self->notification;
+}
+
+/**
+ * phosh_notification_content_get_swipe_away_bin:
+ * @self: The notification content
+ *
+ * Get the swipe away bin
+ *
+ * Returns:(transfer none): The swipe away bin
+ */
+PhoshSwipeAwayBin *
+phosh_notification_content_get_swipe_away_bin (PhoshNotificationContent *self)
+{
+  g_return_val_if_fail (PHOSH_IS_NOTIFICATION_CONTENT (self), NULL);
+
+  return self->hide_bin;
 }
