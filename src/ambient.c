@@ -441,7 +441,7 @@ phosh_ambient_init (PhoshAmbient *self)
 
   self->cancel = g_cancellable_new ();
 
-  self->values = g_array_new (FALSE, FALSE, sizeof(double));
+  self->values = g_array_sized_new (FALSE, FALSE, sizeof(double), NUM_VALUES);
 
   self->interface_settings = g_settings_new (INTERFACE_SETTINGS);
   self->phosh_settings = g_settings_new (PHOSH_SETTINGS);
