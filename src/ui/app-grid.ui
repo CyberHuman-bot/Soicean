@@ -15,9 +15,12 @@
           <object class="GtkBox">
             <property name="visible">1</property>
             <property name="orientation">vertical</property>
+            <property name="vexpand">1</property>
+            <property name="valign">start</property>
             <child>
               <object class="GtkBox">
                 <property name="visible">1</property>
+                <property name="spacing">6</property>
                 <child>
                   <object class="GtkSearchEntry" id="search">
                     <property name="visible">1</property>
@@ -33,6 +36,34 @@
                     </style>
                   </object>
                 </child>
+                <child>
+                  <object class="GtkRevealer" id="end_search_revealer">
+                    <property name="visible">1</property>
+                    <property name="transition-type">slide-right</property>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="visible">1</property>
+                        <property name="action-name">overview.show-activities</property>
+                        <style>
+                          <class name="image-button"/>
+                          <class name="circular"/>
+                        </style>
+                        <child internal-child="accessible">
+                          <object class="AtkObject">
+                            <property name="accessible-name" translatable="yes">Back</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkImage">
+                            <property name="visible">True</property>
+                            <property name="icon-name">go-next-symbolic</property>
+                            <property name="icon-size">1</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
                 <style>
                   <class name="phosh-search-bar-box"/>
                 </style>
@@ -42,6 +73,7 @@
               <object class="GtkScrolledWindow" id="scrolled_window">
                 <property name="visible">1</property>
                 <property name="hexpand">1</property>
+                <property name="propagate-natural-height">True</property>
                 <child>
                   <object class="GtkBox">
                     <property name="visible">1</property>

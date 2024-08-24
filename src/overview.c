@@ -58,8 +58,9 @@ static GParamSpec *props[LAST_PROP];
 typedef struct
 {
   /* Running activities */
-  GtkWidget *carousel_running_activities;
-  GtkWidget *app_grid;
+  GtkWidget     *carousel_running_activities;
+  PhoshAppGrid  *app_grid;
+  GtkRevealer   *activities_revealer;
   PhoshActivity *activity;
 
   int       has_activities;
@@ -68,10 +69,62 @@ typedef struct
 
 struct _PhoshOverview
 {
-  GtkBoxClass parent;
+  GtkBoxClass  parent;
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshOverview, phosh_overview, GTK_TYPE_BOX)
+
+
+static void
+show_activities (PhoshOverview *self, gboolean show)
+{
+  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
+
+  gtk_revealer_set_reveal_child (priv->activities_revealer, show);
+  phosh_app_grid_set_show_end_search (priv->app_grid, !show);
+}
+
+
+static void
+on_show_activities_activated (GSimpleAction *action, GVariant *param, gpointer data)
+{
+  PhoshOverview *self = PHOSH_OVERVIEW (data);
+
+  show_activities (self, TRUE);
+}
+
+
+static void
+on_search_focused (PhoshOverview *self)
+{
+  show_activities (self, FALSE);
+}
+
+
+static void
+on_osk_visible_changed (PhoshOverview *self, GParamSpec *pspec, PhoshOskManager *osk)
+{
+  PhoshOverviewPrivate *priv;
+  gboolean osk_visible;
+
+  g_return_if_fail (PHOSH_IS_OVERVIEW (self));
+  g_return_if_fail (PHOSH_IS_OSK_MANAGER (osk));
+
+  priv = phosh_overview_get_instance_private (self);
+
+  /* Do nothing when activities aren't hidden */
+  if (gtk_revealer_get_reveal_child (priv->activities_revealer))
+    return;
+
+  osk_visible = phosh_osk_manager_get_visible (osk);
+  if (osk_visible)
+    return;
+
+  /* FIXME: this should move the focus away from the search bar but that doesn't work on device: */
+
+  /* Show activities when OSK got hidden */
+  phosh_overview_reset (self);
+}
 
 
 static void
@@ -568,18 +621,39 @@ phosh_overview_class_init (PhoshOverviewClass *klass)
   PHOSH_TYPE_APP_GRID;
   gtk_widget_class_set_template_from_resource (widget_class, "/mobi/phosh/ui/overview.ui");
 
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, activities_revealer);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, app_grid);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview,
                                                 carousel_running_activities);
+
+  gtk_widget_class_bind_template_callback (widget_class, on_search_focused);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-overview");
 }
 
 
+static GActionEntry entries[] =
+{
+  { .name = "show-activities", .activate = on_show_activities_activated, },
+};
+
+
 static void
 phosh_overview_init (PhoshOverview *self)
 {
+  g_autoptr (GActionMap) map = NULL;
+
   gtk_widget_init_template (GTK_WIDGET (self));
+
+  map = G_ACTION_MAP (g_simple_action_group_new ());
+  g_action_map_add_action_entries (map, entries, G_N_ELEMENTS (entries), self);
+  gtk_widget_insert_action_group (GTK_WIDGET (self), "overview", G_ACTION_GROUP (map));
+
+  g_signal_connect_object (phosh_shell_get_osk_manager (phosh_shell_get_default ()),
+                           "notify::visible",
+                           G_CALLBACK (on_osk_visible_changed),
+                           self,
+                           G_CONNECT_SWAPPED);
 }
 
 
@@ -594,9 +668,12 @@ void
 phosh_overview_reset (PhoshOverview *self)
 {
   PhoshOverviewPrivate *priv;
+
   g_return_if_fail(PHOSH_IS_OVERVIEW (self));
   priv = phosh_overview_get_instance_private (self);
+
   phosh_app_grid_reset (PHOSH_APP_GRID (priv->app_grid));
+  show_activities (self, TRUE);
 
   if (priv->activity) {
     gtk_widget_grab_focus (GTK_WIDGET (priv->activity));
