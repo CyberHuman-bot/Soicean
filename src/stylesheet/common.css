@@ -689,6 +689,18 @@ phosh-notification-frame {
   color: @phosh_fg_color;
 }
 
+/* Left edge shadow effect */
+.phosh-notification-swiped-left {
+  box-shadow: inset 3px 0 0 0 rgb(162, 163, 160);
+  transition: background 0.1s ease;
+}
+
+/* Right edge shadow effect */
+.phosh-notification-swiped-right {
+  box-shadow: inset -3px 0 0 0 rgb(162, 163, 160);
+  transition: background 0.1s ease;
+}
+
 phosh-notification-frame list {
   background: transparent;
 }

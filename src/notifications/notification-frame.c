@@ -17,6 +17,7 @@
 #include "timestamp-label.h"
 
 #include <gmobile.h>
+#include <float.h>
 #include <math.h>
 
 /**
@@ -63,6 +64,8 @@ struct _PhoshNotificationFrame {
   int start_x;
   int start_y;
   GtkListBoxRow *active_row;
+
+  gdouble swipe_progress;
 };
 typedef struct _PhoshNotificationFrame PhoshNotificationFrame;
 
@@ -140,6 +143,27 @@ phosh_notification_frame_finalize (GObject *object)
 }
 
 
+static void
+update_swipe_classes (PhoshNotificationFrame *self)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (GTK_WIDGET (self));
+  const char *style_class = NULL;
+
+  gtk_style_context_remove_class (context, "phosh-notification-swiped-left");
+  gtk_style_context_remove_class (context, "phosh-notification-swiped-right");
+
+  if (fabs (self->swipe_progress) < DBL_EPSILON)
+    return;
+
+  if (self->swipe_progress < 0)
+    style_class = "phosh-notification-swiped-left";
+  else if (self->swipe_progress > 0)
+    style_class = "phosh-notification-swiped-right";
+
+  gtk_style_context_add_class (context, style_class);
+}
+
+
 static gboolean
 motion_notify (PhoshNotificationFrame *self,
                GdkEventMotion         *event)
@@ -159,6 +183,9 @@ motion_notify (PhoshNotificationFrame *self,
     if (sqrt (dx * dx + dy * dy) > DRAG_THRESHOLD_DISTANCE) {
       gtk_gesture_set_state (self->header_click_gesture, GTK_EVENT_SEQUENCE_DENIED);
       gtk_gesture_set_state (self->list_click_gesture, GTK_EVENT_SEQUENCE_DENIED);
+
+      self->swipe_progress = dx / gtk_widget_get_allocated_width (GTK_WIDGET (self));
+      update_swipe_classes (self);
     }
   }
 
@@ -252,6 +279,9 @@ released (PhoshNotificationFrame *self,
 
   phosh_notification_activate (notification,
                                PHOSH_NOTIFICATION_DEFAULT_ACTION);
+
+  self->swipe_progress = 0;
+  update_swipe_classes (self);
 }
 
 
@@ -602,4 +632,3 @@ phosh_notification_frame_get_action_filter_keys (PhoshNotificationFrame *self)
 
   return (const char *const *)self->action_filter_keys;
 }
-
