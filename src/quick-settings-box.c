@@ -13,6 +13,7 @@
 #include "quick-settings-box.h"
 #include "quick-setting.h"
 
+#include <handy.h>
 #include <math.h>
 
 #define MAX_CHILD_WIDTH 150
@@ -51,6 +52,7 @@ struct _PhoshQuickSettingsBox {
 
   GPtrArray         *children;
   GtkRevealer       *revealer;
+  HdyCarousel       *carousel;
   PhoshQuickSetting *shown_child;
   PhoshQuickSetting *to_show_child;
 };
@@ -513,7 +515,7 @@ static void
 hide_status_page (PhoshQuickSettingsBox *self)
 {
   PhoshStatusPage *status_page = phosh_quick_setting_get_status_page (self->shown_child);
-  gtk_container_remove (GTK_CONTAINER (self->revealer), GTK_WIDGET (status_page));
+  gtk_container_remove (GTK_CONTAINER (self->carousel), GTK_WIDGET (status_page));
   phosh_quick_setting_set_showing_status (self->shown_child, FALSE);
   self->shown_child = NULL;
 }
@@ -523,7 +525,8 @@ static void
 show_status_page (PhoshQuickSettingsBox *self)
 {
   PhoshStatusPage *status_page = phosh_quick_setting_get_status_page (self->shown_child);
-  gtk_container_add (GTK_CONTAINER (self->revealer), GTK_WIDGET (status_page));
+  hdy_carousel_insert (self->carousel, GTK_WIDGET (status_page), 1);
+  hdy_carousel_scroll_to (self->carousel, GTK_WIDGET (status_page));
   phosh_quick_setting_set_showing_status (self->shown_child, TRUE);
   gtk_revealer_set_reveal_child (self->revealer, TRUE);
 }
@@ -607,6 +610,16 @@ on_visible_changed (PhoshQuickSettingsBox *self, GParamSpec *pspec, PhoshQuickSe
     gtk_revealer_set_reveal_child (self->revealer, FALSE);
   } else if (child == self->to_show_child) {
     self->to_show_child = NULL;
+  }
+}
+
+
+static void
+on_carousel_page_changed (PhoshQuickSettingsBox *self)
+{
+  gdouble position = hdy_carousel_get_position (self->carousel);
+  if (position < 0.9 || position > 1.1) {
+    hide_status_page (self);
   }
 }
 
@@ -740,7 +753,9 @@ phosh_quick_settings_box_class_init (PhoshQuickSettingsBoxClass *klass)
                                                "/sm/puri/phosh/ui/quick-settings-box.ui");
 
   gtk_widget_class_bind_template_callback (widget_class, on_child_revealed_changed);
+  gtk_widget_class_bind_template_callback (widget_class, on_carousel_page_changed);
   gtk_widget_class_bind_template_child (widget_class, PhoshQuickSettingsBox, revealer);
+  gtk_widget_class_bind_template_child (widget_class, PhoshQuickSettingsBox, carousel);
 }
 
 
