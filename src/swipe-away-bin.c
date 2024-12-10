@@ -350,12 +350,16 @@ phosh_swipe_away_bin_class_init (PhoshSwipeAwayBinClass *klass)
   widget_class->get_preferred_height = phosh_swipe_away_bin_get_preferred_height;
   widget_class->direction_changed = phosh_swipe_away_bin_direction_changed;
 
+  /**
+   * PhoshSwipeAwayBin:allow-negative:
+   *
+   * Use [-1:1] progress range instead of [0:1]
+   */
   props[PROP_ALLOW_NEGATIVE] =
-      g_param_spec_boolean ("allow-negative",
-                            "Allow Negative",
-                            "Use [-1:1] progress range instead of [0:1]",
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+    g_param_spec_boolean ("allow-negative", "", "",
+                          FALSE,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                          G_PARAM_EXPLICIT_NOTIFY);
 
   /**
    * PhoshSwipeAwayBin:enabled:
@@ -368,12 +372,16 @@ phosh_swipe_away_bin_class_init (PhoshSwipeAwayBinClass *klass)
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
                           G_PARAM_EXPLICIT_NOTIFY);
 
+  /**
+   * PhoshSwipeAwayBin:reserve-size:
+   *
+   * Allocate larger size than the child so that the child is never clipped when animating
+   */
   props[PROP_RESERVE_SIZE] =
-      g_param_spec_boolean ("reserve-size",
-                            "Reserve Size",
-                            "Allocate larger size than the child so that the child is never clipped when animating",
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+    g_param_spec_boolean ("reserve-size", "", "",
+                          FALSE,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                          G_PARAM_EXPLICIT_NOTIFY);
 
   g_object_class_install_properties (object_class, LAST_PROP, props);
 
