@@ -34,6 +34,7 @@ struct _PhoshNotificationContent {
   GtkListBoxRow parent;
 
   PhoshSwipeAwayBin *hide_bin;
+  GtkRevealer *revealer;
 
   PhoshNotification *notification;
 
@@ -241,7 +242,21 @@ motion_notify (PhoshNotificationContent *self,
 static void
 removed (PhoshNotificationContent *self)
 {
+  gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer), FALSE);
+}
+
+
+static gboolean
+on_child_revealed_changed (PhoshNotificationContent *self,
+                           GParamSpec               *pspec,
+                           GtkRevealer              *revealer)
+{
+  if (gtk_revealer_get_child_revealed (revealer))
+    return TRUE;
+
   phosh_notification_close (self->notification, PHOSH_NOTIFICATION_REASON_CLOSED);
+
+  return FALSE;
 }
 
 
@@ -404,6 +419,7 @@ phosh_notification_content_class_init (PhoshNotificationContentClass *klass)
                                                "/mobi/phosh/ui/notification-content.ui");
 
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, hide_bin);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, revealer);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, box);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_summary);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_body);
@@ -458,6 +474,8 @@ phosh_notification_content_init (PhoshNotificationContent *self)
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
+  g_signal_connect_swapped (self->revealer, "notify::child-revealed",
+                            G_CALLBACK (on_child_revealed_changed), self);
 
   g_object_bind_property (self,
                           "show-body",
