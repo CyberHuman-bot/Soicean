@@ -27,6 +27,7 @@ phosh_app_tracker_init (PhoshAppTracker *self)
 
 void
 phosh_app_tracker_launch_app_info (PhoshAppTracker *self,
-                                   GAppInfo        *info)
+                                   GAppInfo        *info,
+                                   GdkRectangle    *pos)
 {
 }

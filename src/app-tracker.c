@@ -98,6 +98,12 @@ struct _PhoshAppTracker {
 G_DEFINE_TYPE (PhoshAppTracker, phosh_app_tracker, G_TYPE_OBJECT)
 
 
+typedef struct {
+  PhoshAppTracker     *self;
+  GdkRectangle         pos;
+} LaunchData;
+
+
 static gboolean
 on_startup_timeout (gpointer data)
 {
@@ -258,15 +264,18 @@ static const struct phosh_private_startup_tracker_listener startup_tracker_liste
 
 
 static void
-on_app_launch_started (PhoshAppTracker   *self,
+on_app_launch_started (LaunchData        *launch_data,
                        GDesktopAppInfo   *info,
                        GVariant          *platform_data,
                        GAppLaunchContext *context)
 {
   g_autofree char *startup_id = NULL;
   PhoshAppState *state;
+  GdkRectangle *pos;
+  PhoshAppTracker *self = launch_data->self;
 
   g_return_if_fail (G_IS_DESKTOP_APP_INFO (info));
+  g_return_if_fail (PHOSH_IS_APP_TRACKER (self));
   /*
    * We can't do anything useful if the compositor doesn't send events
    * so make sure the user is aware.
@@ -295,14 +304,20 @@ on_app_launch_started (PhoshAppTracker   *self,
                                self);
   g_hash_table_insert (self->apps, g_steal_pointer (&startup_id), state);
 
-  g_debug ("Launch started for app '%s' with startup id: '%s'",
+  pos = &launch_data->pos;
+  g_debug ("Launch started for app '%s' with startup id: '%s', @%d,%d %dx%d",
            g_app_info_get_name (G_APP_INFO (info)),
-           state->startup_id);
+           state->startup_id,
+           pos ? pos->x : 0,
+           pos ? pos->y : 0,
+           pos ? pos->width : 0,
+           pos ? pos->height : 0);
 
   g_signal_emit (self, signals[APP_LAUNCH_STARTED],
                  g_quark_from_static_string ("self"),
                  info,
-                 state->startup_id);
+                 state->startup_id,
+                 pos);
 }
 
 
@@ -324,11 +339,12 @@ on_start_systemd_scope_done (GObject *source_object, GAsyncResult *res, gpointer
 
 
 static void
-on_app_launched (PhoshAppTracker   *self,
+on_app_launched (LaunchData        *launch_data,
                  GDesktopAppInfo   *info,
                  GVariant          *platform_data,
                  GAppLaunchContext *context)
 {
+  PhoshAppTracker *self = launch_data->self;
   g_autofree gchar *startup_id = NULL;
   const char *app_id;
   PhoshAppState *state;
@@ -375,13 +391,15 @@ on_app_launched (PhoshAppTracker   *self,
   }
 
   g_object_unref (context);
+  g_free (launch_data);
 }
 
 static void
-on_app_launch_failed (PhoshAppTracker   *self,
+on_app_launch_failed (LaunchData        *launch_data,
                       char              *startup_id,
                       GAppLaunchContext *context)
 {
+  PhoshAppTracker *self = launch_data->self;
   PhoshAppState *state;
 
   g_return_if_fail (PHOSH_IS_APP_TRACKER (self));
@@ -402,6 +420,7 @@ on_app_launch_failed (PhoshAppTracker   *self,
   g_hash_table_remove (self->apps, startup_id);
  out:
   g_object_unref (context);
+  g_free (launch_data);
 }
 
 
@@ -562,15 +581,15 @@ phosh_app_tracker_class_init (PhoshAppTrackerClass *klass)
                                               G_TYPE_FROM_CLASS (klass),
                                               G_SIGNAL_RUN_LAST | G_SIGNAL_DETAILED,
                                               0, NULL, NULL,
-                                              _phosh_marshal_VOID__OBJECT_STRING,
+                                              _phosh_marshal_VOID__OBJECT_STRING_BOXED,
                                               G_TYPE_NONE,
-                                              2,
+                                              3,
                                               G_TYPE_APP_INFO,
-                                              G_TYPE_STRING);
+                                              G_TYPE_STRING,
+                                              GDK_TYPE_RECTANGLE | G_SIGNAL_TYPE_STATIC_SCOPE);
   g_signal_set_va_marshaller (signals[APP_LAUNCH_STARTED],
                               G_TYPE_FROM_CLASS (klass),
-                              _phosh_marshal_VOID__OBJECT_STRINGv);
-
+                              _phosh_marshal_VOID__OBJECT_STRING_BOXEDv);
 
   /**
    * PhoshAppTracker::app-launched:
@@ -686,14 +705,16 @@ phosh_app_tracker_new (void)
   return PHOSH_APP_TRACKER (g_object_new (PHOSH_TYPE_APP_TRACKER, NULL));
 }
 
+
 void
-phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
+phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info, GdkRectangle *pos)
 {
   g_autoptr (GdkAppLaunchContext) context = NULL;
   g_autoptr (GError) error = NULL;
   PhoshToplevelManager *toplevel_manager = phosh_shell_get_toplevel_manager (phosh_shell_get_default ());
   g_autofree char *app_id = NULL;
   gboolean success;
+  LaunchData *launch_data;
 
   app_id = phosh_strip_suffix_from_app_id (g_app_info_get_id (G_APP_INFO (info)));
   g_debug ("Launching '%s'", app_id);
@@ -713,18 +734,23 @@ phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
   context = gdk_display_get_app_launch_context (gdk_display_get_default ());
   g_object_ref (context);
 
+  launch_data = g_new0 (LaunchData, 1);
+  launch_data->self = self;
+  if (pos)
+    launch_data->pos = *pos;
+
   g_signal_connect_swapped (G_APP_LAUNCH_CONTEXT (context),
                             "launch-started",
                             G_CALLBACK (on_app_launch_started),
-                            self);
+                            launch_data);
   g_signal_connect_swapped (G_APP_LAUNCH_CONTEXT (context),
                             "launched",
                             G_CALLBACK (on_app_launched),
-                            self);
+                            launch_data);
   g_signal_connect_swapped (G_APP_LAUNCH_CONTEXT (context),
                             "launch-failed",
                             G_CALLBACK (on_app_launch_failed),
-                            self);
+                            launch_data);
 
   success = g_desktop_app_info_launch_uris_as_manager (G_DESKTOP_APP_INFO (info),
                                                        NULL,
@@ -737,5 +763,7 @@ phosh_app_tracker_launch_app_info (PhoshAppTracker *self, GAppInfo *info)
     g_critical ("Failed to launch app %s: %s",
                 g_app_info_get_id (info),
                 error->message);
+    g_object_unref (context);
+    g_free (launch_data);
   }
 }

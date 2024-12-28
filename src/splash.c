@@ -29,6 +29,7 @@ enum {
   PROP_0,
   PROP_APP_INFO,
   PROP_PREFER_DARK,
+  PROP_BUTTON_RECT,
   PROP_LAST_PROP,
 };
 static GParamSpec *props[PROP_LAST_PROP];
@@ -48,12 +49,50 @@ typedef struct {
   GtkWidget                  *box;
   GIcon                      *icon;
   GtkWidget                  *img_app;
+  GtkWidget                  *revealer;
   gboolean                    prefer_dark;
 
   PhoshAnimation             *fadeout;
+
+  PhoshAnimation             *zoom;
+  GdkRectangle                button_rect;
+  int                         max_width, max_height;
 } PhoshSplashPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshSplash, phosh_splash, PHOSH_TYPE_LAYER_SURFACE);
+
+#define ICON_MAX_SIZE 192
+#define ICON_MIN_SIZE 64
+
+static void
+zoom_value_cb (double value, PhoshSplash *self)
+{
+  PhoshSplashPrivate *priv = phosh_splash_get_instance_private (self);
+  int top, right, bottom, left, icon_size;
+
+  top = (1.0 - value) * (priv->button_rect.y);
+  left = (1.0 - value) * priv->button_rect.x;
+  right = (1.0 - value) * (priv->max_width - priv->button_rect.x - priv->button_rect.width);
+  bottom = (1.0 - value) * (priv->max_height - priv->button_rect.y - priv->button_rect.height);
+
+  phosh_layer_surface_set_margins (PHOSH_LAYER_SURFACE (self), top, right, bottom, left);
+  phosh_layer_surface_wl_surface_commit (PHOSH_LAYER_SURFACE (self));
+
+  icon_size = (ICON_MAX_SIZE - ICON_MIN_SIZE) * value + ICON_MIN_SIZE;
+  gtk_image_set_pixel_size (GTK_IMAGE (priv->img_app), icon_size);
+}
+
+
+static void
+zoom_done_cb (PhoshSplash *self)
+{
+  PhoshSplashPrivate *priv = phosh_splash_get_instance_private (self);
+
+  g_clear_pointer (&priv->zoom, phosh_animation_unref);
+
+  phosh_layer_surface_set_margins (PHOSH_LAYER_SURFACE (self), 0, 0, 0, 0);
+  gtk_revealer_set_reveal_child (GTK_REVEALER (priv->revealer), TRUE);
+}
 
 
 static void
@@ -91,6 +130,9 @@ phosh_splash_set_property (GObject      *obj,
   case PROP_PREFER_DARK:
     set_style (self, g_value_get_boolean (value));
     break;
+  case PROP_BUTTON_RECT:
+    priv->button_rect = *(GdkRectangle *)g_value_get_boxed (value);
+    break;
   default:
     G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     break;
@@ -127,6 +169,7 @@ phosh_splash_dispose (GObject *obj)
   PhoshSplash *self = PHOSH_SPLASH (obj);
   PhoshSplashPrivate *priv = phosh_splash_get_instance_private (self);
 
+  g_clear_pointer (&priv->zoom, phosh_animation_unref);
   g_clear_pointer (&priv->fadeout, phosh_animation_unref);
   g_clear_object (&priv->info);
 
@@ -141,22 +184,50 @@ phosh_splash_constructed (GObject *object)
   PhoshWayland *wl = phosh_wayland_get_default ();
   PhoshSplashPrivate *priv = phosh_splash_get_instance_private (self);
   PhoshMonitor *monitor;
+  int margin_right = 0, margin_bottom = 0;
 
-  g_debug ("New splash for %s", g_app_info_get_id (priv->info));
   monitor = phosh_shell_get_primary_monitor (phosh_shell_get_default ());
+  priv->max_width = monitor->logical.width;
+  priv->max_height = monitor->logical.height - PHOSH_TOP_BAR_HEIGHT - PHOSH_HOME_BAR_HEIGHT;
 
+  /* Without a button rect assume center or screen */
+  if (priv->button_rect.x == 0 && priv->button_rect.y == 0) {
+    priv->button_rect.width = ICON_MIN_SIZE;
+    priv->button_rect.height = ICON_MIN_SIZE;
+    priv->button_rect.x = (priv->max_width - ICON_MIN_SIZE) / 2;
+    priv->button_rect.y = (priv->max_height - ICON_MIN_SIZE) / 2;
+  }
+
+  margin_right = priv->max_width - priv->button_rect.x - priv->button_rect.width;
+  margin_bottom = priv->max_height - priv->button_rect.y - priv->button_rect.height;
+
+  g_debug ("New splash for %s, %d,%d,%d,%d", g_app_info_get_id (priv->info),
+           priv->button_rect.y, margin_right, margin_bottom, priv->button_rect.x);
   g_object_set (PHOSH_LAYER_SURFACE (self),
                 "layer-shell", phosh_wayland_get_zwlr_layer_shell_v1 (wl),
                 "wl-output", phosh_monitor_get_wl_output (monitor),
                 "anchor", ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
-                ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
-                ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-                ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT,
+                          ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
+                          ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+                          ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT,
+                "margin-top", priv->button_rect.y,
+                "margin-bottom", margin_bottom,
+                "margin-left", priv->button_rect.x,
+                "margin-right", margin_right,
                 "layer", ZWLR_LAYER_SHELL_V1_LAYER_TOP,
                 "kbd-interactivity", TRUE,
                 "exclusive-zone", -1,
                 "namespace", "phosh splash",
                 NULL);
+
+  priv->zoom = phosh_animation_new (GTK_WIDGET (self),
+                                    0.0,
+                                    1.0,
+                                    200 * PHOSH_ANIMATION_SLOWDOWN,
+                                    PHOSH_ANIMATION_TYPE_EASE_OUT_QUINTIC,
+                                    (PhoshAnimationValueCallback) zoom_value_cb,
+                                    (PhoshAnimationDoneCallback) zoom_done_cb,
+                                    self);
 
   G_OBJECT_CLASS (phosh_splash_parent_class)->constructed (object);
 }
@@ -200,6 +271,8 @@ phosh_splash_show (GtkWidget *widget)
   }
 
   GTK_WIDGET_CLASS (phosh_splash_parent_class)->show (widget);
+
+  phosh_animation_start (priv->zoom);
 }
 
 
@@ -240,6 +313,19 @@ phosh_splash_class_init (PhoshSplashClass *klass)
                                                   G_PARAM_CONSTRUCT_ONLY |
                                                   G_PARAM_READWRITE |
                                                   G_PARAM_STATIC_STRINGS);
+
+  /**
+   * PhoshSplash:button-rect:
+   *
+   * The size and position on the primary display of the button that
+   * activated this splash.
+   */
+  props[PROP_BUTTON_RECT] = g_param_spec_boxed ("button-rect", "", "",
+                                                GDK_TYPE_RECTANGLE,
+                                                G_PARAM_CONSTRUCT_ONLY |
+                                                G_PARAM_WRITABLE |
+                                                G_PARAM_STATIC_STRINGS);
+
   g_object_class_install_properties (object_class, PROP_LAST_PROP, props);
 
   /**
@@ -253,8 +339,9 @@ phosh_splash_class_init (PhoshSplashClass *klass)
 
   gtk_widget_class_set_template_from_resource (widget_class,
                                                "/mobi/phosh/ui/splash.ui");
-  gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, img_app);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, box);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, img_app);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, revealer);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-splash");
 }
@@ -268,11 +355,12 @@ phosh_splash_init (PhoshSplash *self)
 
 
 GtkWidget *
-phosh_splash_new (GDesktopAppInfo *app, gboolean prefer_dark)
+phosh_splash_new (GDesktopAppInfo *app, gboolean prefer_dark, GdkRectangle *button_rect)
 {
   return g_object_new (PHOSH_TYPE_SPLASH,
                        "app", app,
                        "prefer-dark", prefer_dark,
+                       "button-rect", button_rect,
                        NULL);
 }
 
@@ -316,5 +404,6 @@ phosh_splash_hide (PhoshSplash *self)
                                        (PhoshAnimationValueCallback) fadeout_value_cb,
                                        (PhoshAnimationDoneCallback) fadeout_done_cb,
                                        self);
+  gtk_revealer_set_reveal_child (GTK_REVEALER (priv->revealer), FALSE);
   phosh_animation_start (priv->fadeout);
 }

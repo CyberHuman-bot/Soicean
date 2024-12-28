@@ -954,6 +954,10 @@ phosh-osd-window levelbar trough {
  * Splash
  */
 
+phosh-splash {
+  border-radius: 24px;
+}
+
 phosh-splash.light {
   color: @phosh_splash_fg_color;
   background-color: @phosh_splash_bg_color;

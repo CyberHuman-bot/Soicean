@@ -162,6 +162,7 @@ static void
 on_app_launch_started (PhoshSplashManager *self,
                        GDesktopAppInfo    *info,
                        const char         *startup_id,
+                       GdkRectangle       *pos,
                        PhoshAppTracker    *tracker)
 {
   GtkWidget *splash;
@@ -176,8 +177,11 @@ on_app_launch_started (PhoshSplashManager *self,
   if (!phosh_shell_get_show_splash (shell))
     return;
 
-  g_debug ("Adding splash for %s, startup_id %s", g_app_info_get_id (G_APP_INFO (info)), startup_id);
-  splash = phosh_splash_new (info, self->prefer_dark);
+  g_debug ("Adding splash for %s, startup_id %s, pos %d,%d %dx%d",
+           g_app_info_get_id (G_APP_INFO (info)), startup_id,
+           pos->x, pos->y, pos->width, pos->height);
+
+  splash = phosh_splash_new (info, self->prefer_dark, pos);
   key = g_strdup (startup_id);
   g_hash_table_insert (self->splashes, key, splash);
   g_signal_connect_object (splash, "closed", G_CALLBACK (on_splash_closed),

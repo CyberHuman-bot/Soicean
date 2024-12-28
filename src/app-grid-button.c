@@ -222,10 +222,16 @@ activate_cb (PhoshAppGridButton *self)
 {
   PhoshAppTracker *app_tracker = phosh_shell_get_app_tracker (phosh_shell_get_default ());
   PhoshAppGridButtonPrivate *priv = phosh_app_grid_button_get_instance_private (self);
+  GtkAllocation pos;
 
   g_return_if_fail (PHOSH_IS_APP_TRACKER (app_tracker));
 
-  phosh_app_tracker_launch_app_info (app_tracker, priv->info);
+  gtk_widget_get_allocated_size (GTK_WIDGET (self), &pos, NULL);
+  gtk_widget_translate_coordinates (GTK_WIDGET (priv->icon),
+                                    gtk_widget_get_toplevel (GTK_WIDGET (self)),
+                                    0, 0, &pos.x, &pos.y);
+  pos.y += PHOSH_TOP_BAR_HEIGHT;
+  phosh_app_tracker_launch_app_info (app_tracker, priv->info, &pos);
   g_signal_emit (self, signals[APP_LAUNCHED], 0, priv->info);
 }
 

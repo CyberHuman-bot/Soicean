@@ -230,6 +230,10 @@ config_h.set_quoted('PHOSH_DATA_DIR', datadir,
              description: 'Systemwide data dir')
 config_h.set_quoted('PHOSH_APP_ID', app_id)
 config_h.set_quoted('PHOSH_DBUS_PATH_PREFIX', '/' + app_id.replace('.', '/'))
+config_h.set('PHOSH_TOP_BAR_HEIGHT', 32,
+             description: 'Height of the top-panel bar')
+config_h.set('PHOSH_HOME_BAR_HEIGHT', 15,
+             description: 'Height of the home bar')
 
 configure_file(
   output: 'phosh-config.h',
