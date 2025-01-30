@@ -63,6 +63,7 @@ typedef enum {
  * PhoshShellDebugFlags
  * @PHOSH_SHELL_DEBUG_FLAG_NONE: No debug flags
  * @PHOSH_SHELL_DEBUG_FLAG_ALWAYS_SPLASH: always use splash (even when docked)
+ * @PHOSH_SHELL_DEBUG_FLAG_ALWAYS_FREEZE: always use process freezer (even when docked)
  * @PHOSH_SHELL_DEBUG_FLAG_FAKE_BUILTIN: When calculatiog layout treat the first
  *     virtual output like a built-in output.
  *
@@ -71,7 +72,8 @@ typedef enum {
 typedef enum {
   PHOSH_SHELL_DEBUG_FLAG_NONE          = 0,
   PHOSH_SHELL_DEBUG_FLAG_ALWAYS_SPLASH = 1 << 0,
-  PHOSH_SHELL_DEBUG_FLAG_FAKE_BUILTIN  = 1 << 1,
+  PHOSH_SHELL_DEBUG_FLAG_ALWAYS_FREEZE = 1 << 1,
+  PHOSH_SHELL_DEBUG_FLAG_FAKE_BUILTIN  = 1 << 2,
 } PhoshShellDebugFlags;
 
 
