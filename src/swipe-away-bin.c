@@ -23,6 +23,7 @@ enum {
   PROP_0,
   PROP_ALLOW_NEGATIVE,
   PROP_RESERVE_SIZE,
+  PROP_ENABLED,
   PROP_ORIENTATION,
 
   LAST_PROP = PROP_ORIENTATION
@@ -37,6 +38,7 @@ struct _PhoshSwipeAwayBin
   GtkOrientation orientation;
   gboolean allow_negative;
   gboolean reserve_size;
+  gboolean enabled;
 
   double progress;
   int distance;
@@ -181,6 +183,10 @@ phosh_swipe_away_bin_get_property (GObject    *object,
     g_value_set_boolean (value, phosh_swipe_away_bin_get_reserve_size (self));
     break;
 
+  case PROP_ENABLED:
+    g_value_set_boolean (value, phosh_swipe_away_bin_get_enabled (self));
+    break;
+
   case PROP_ORIENTATION:
     g_value_set_enum (value, self->orientation);
     break;
@@ -206,6 +212,10 @@ phosh_swipe_away_bin_set_property (GObject      *object,
 
   case PROP_RESERVE_SIZE:
     phosh_swipe_away_bin_set_reserve_size (self, g_value_get_boolean (value));
+    break;
+
+  case PROP_ENABLED:
+    phosh_swipe_away_bin_set_enabled (self, g_value_get_boolean (value));
     break;
 
   case PROP_ORIENTATION:
@@ -340,19 +350,38 @@ phosh_swipe_away_bin_class_init (PhoshSwipeAwayBinClass *klass)
   widget_class->get_preferred_height = phosh_swipe_away_bin_get_preferred_height;
   widget_class->direction_changed = phosh_swipe_away_bin_direction_changed;
 
+  /**
+   * PhoshSwipeAwayBin:allow-negative:
+   *
+   * Use [-1:1] progress range instead of [0:1]
+   */
   props[PROP_ALLOW_NEGATIVE] =
-      g_param_spec_boolean ("allow-negative",
-                            "Allow Negative",
-                            "Use [-1:1] progress range instead of [0:1]",
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+    g_param_spec_boolean ("allow-negative", "", "",
+                          FALSE,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                          G_PARAM_EXPLICIT_NOTIFY);
 
+  /**
+   * PhoshSwipeAwayBin:enabled:
+   *
+   * Enable or disable the swipe tracker
+   */
+  props[PROP_ENABLED] =
+    g_param_spec_boolean ("enabled", "", "",
+                          TRUE,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                          G_PARAM_EXPLICIT_NOTIFY);
+
+  /**
+   * PhoshSwipeAwayBin:reserve-size:
+   *
+   * Allocate larger size than the child so that the child is never clipped when animating
+   */
   props[PROP_RESERVE_SIZE] =
-      g_param_spec_boolean ("reserve-size",
-                            "Reserve Size",
-                            "Allocate larger size than the child so that the child is never clipped when animating",
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+    g_param_spec_boolean ("reserve-size", "", "",
+                          FALSE,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                          G_PARAM_EXPLICIT_NOTIFY);
 
   g_object_class_install_properties (object_class, LAST_PROP, props);
 
@@ -377,9 +406,14 @@ static void
 phosh_swipe_away_bin_init (PhoshSwipeAwayBin *self)
 {
   self->tracker = hdy_swipe_tracker_new (HDY_SWIPEABLE (self));
+  self->enabled = TRUE;
 
   g_object_bind_property (self, "orientation",
                           self->tracker, "orientation",
+                          G_BINDING_SYNC_CREATE);
+
+  g_object_bind_property (self, "enabled",
+                          self->tracker, "enabled",
                           G_BINDING_SYNC_CREATE);
   hdy_swipe_tracker_set_allow_mouse_drag (self->tracker, TRUE);
   update_orientation (self);
@@ -525,6 +559,31 @@ phosh_swipe_away_bin_set_reserve_size (PhoshSwipeAwayBin *self,
   gtk_widget_queue_resize (GTK_WIDGET (self));
 
   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_RESERVE_SIZE]);
+}
+
+gboolean
+phosh_swipe_away_bin_get_enabled (PhoshSwipeAwayBin *self)
+{
+  g_return_val_if_fail (PHOSH_IS_SWIPE_AWAY_BIN (self), FALSE);
+
+  return self->enabled;
+}
+
+
+void
+phosh_swipe_away_bin_set_enabled (PhoshSwipeAwayBin *self,
+                                  gboolean           enabled)
+{
+  g_return_if_fail (PHOSH_IS_SWIPE_AWAY_BIN (self));
+
+  enabled = !!enabled;
+
+  if (enabled == self->enabled)
+    return;
+
+  self->enabled = enabled;
+
+  g_object_notify_by_pspec (G_OBJECT (self), props[PROP_ENABLED]);
 }
 
 

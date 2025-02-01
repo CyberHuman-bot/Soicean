@@ -645,6 +645,10 @@ phosh-notification-content .message-area {
   padding: 12px 12px 9px 12px;
 }
 
+phosh-notification-content:active:not(:only-child) .message-area {
+  background-color: shade(@phosh_notification_bg_color, 1.14);
+}
+
 phosh-notification-content .message-area image {
   border-radius: 50%;
 }
@@ -697,6 +701,18 @@ phosh-notification-frame {
   margin: 0;
   padding: 0;
   color: @phosh_fg_color;
+}
+
+/* Left edge shadow effect */
+.phosh-notification-swiped-left {
+  box-shadow: inset 3px 0 0 0 rgb(162, 163, 160);
+  transition: background 0.1s ease;
+}
+
+/* Right edge shadow effect */
+.phosh-notification-swiped-right {
+  box-shadow: inset -3px 0 0 0 rgb(162, 163, 160);
+  transition: background 0.1s ease;
 }
 
 phosh-notification-frame list {

@@ -11,6 +11,7 @@
 #include <gtk/gtk.h>
 
 #include "notification.h"
+#include "swipe-away-bin.h"
 
 G_BEGIN_DECLS
 
@@ -25,6 +26,8 @@ GtkWidget         *phosh_notification_content_new              (PhoshNotificatio
                                                                 gboolean                  show_body,
                                                                 const char * const       *action_filters);
 PhoshNotification *phosh_notification_content_get_notification (PhoshNotificationContent *self);
+
+PhoshSwipeAwayBin *phosh_notification_content_get_swipe_away_bin (PhoshNotificationContent *self);
 
 
 G_END_DECLS
