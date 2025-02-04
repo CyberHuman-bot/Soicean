@@ -6,6 +6,11 @@
     <property name="visible">True</property>
     <property name="orientation">vertical</property>
     <child>
+      <object class="GtkRevealer" id="activities_revealer">
+        <property name="visible">1</property>
+        <property name="reveal-child">1</property>
+        <property name="transition-type">slide-up</property>
+    <child>
       <object class="HdyCarousel" id="carousel_running_activities">
         <property name="visible">True</property>
         <property name="orientation">horizontal</property>
@@ -16,6 +21,10 @@
         <property name="vexpand">1</property>
         <property name="reveal-duration">200</property>
         <property name="allow-long-swipes">True</property>
+        <!-- FIXME: fixed value ? -->
+        <property name="height-request">300</property>
+      </object>
+    </child>
       </object>
     </child>
     <child>
@@ -24,6 +33,7 @@
         <child>
           <object class="PhoshAppGrid" id="app_grid">
             <property name="visible">True</property>
+            <signal name="search-focused" handler="on_search_focused" object="PhoshOverview" swapped="yes"/>
           </object>
         </child>
       </object>

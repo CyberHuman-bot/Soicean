@@ -37,6 +37,7 @@ static GParamSpec *props[PROP_LAST_PROP];
 
 enum {
   APP_LAUNCHED,
+  SEARCH_FOCUSED,
   N_SIGNALS
 };
 static guint signals[N_SIGNALS] = { 0 };
@@ -61,6 +62,7 @@ struct _PhoshAppGridPrivate {
   GtkWidget *folder_name_entry;
   GtkWidget *folder_name_label;
   GtkWidget *folder_apps;
+  GtkRevealer *end_search_revealer;
 
   PhoshFolderInfo *open_folder;
   int              open_folder_idx;
@@ -73,6 +75,8 @@ struct _PhoshAppGridPrivate {
   GSimpleActionGroup *actions;
   PhoshAppFilterModeFlags filter_mode;
   guint debounce;
+
+  gboolean   search_mode;
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshAppGrid, phosh_app_grid, GTK_TYPE_BOX)
@@ -684,6 +688,7 @@ on_search_gained_focus (GtkWidget    *widget,
                                  ACTIVE_SEARCH_CLASS);
   }
 
+  g_signal_emit (self, signals[SEARCH_FOCUSED], 0);
   return GDK_EVENT_PROPAGATE;
 }
 
@@ -721,6 +726,13 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
                   NULL, NULL, NULL,
                   G_TYPE_NONE, 1, G_TYPE_APP_INFO);
 
+  signals[SEARCH_FOCUSED] =
+    g_signal_new ("search-focused",
+                  G_TYPE_FROM_CLASS (klass),
+                  G_SIGNAL_RUN_LAST, 0,
+                  NULL, NULL, NULL,
+                  G_TYPE_NONE, 0);
+
   gtk_widget_class_set_template_from_resource (widget_class, "/mobi/phosh/ui/app-grid.ui");
 
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, apps);
@@ -728,6 +740,7 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_img);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_lbl);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, deck);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, end_search_revealer);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, empty_folder_label);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, favs);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, favs_revealer);
@@ -836,4 +849,16 @@ phosh_app_grid_set_filter_adaptive (PhoshAppGrid *self, gboolean enable)
 
   gtk_filter_list_model_refilter (priv->model);
   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_FILTER_ADAPTIVE]);
+}
+
+
+void
+phosh_app_grid_set_show_end_search (PhoshAppGrid *self, gboolean show)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_if_fail (PHOSH_IS_APP_GRID (self));
+  priv = phosh_app_grid_get_instance_private (self);
+
+  gtk_revealer_set_reveal_child (priv->end_search_revealer, show);
 }

@@ -359,6 +359,10 @@ phosh-home {
   border: 1px solid @theme_selected_bg_color;
 }
 
+.phosh-search-bar-box > revealer > button {
+  margin: 3px 0px;
+}
+
 phosh-app-grid {
   background: none;
   color: @phosh_fg_color;
