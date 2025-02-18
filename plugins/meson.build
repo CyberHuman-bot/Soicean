@@ -84,7 +84,7 @@ if get_option('lockscreen-plugins') or get_option('quick-setting-plugins')
     dependencies: [
       gobject_dep,
       gtk_dep,
-      libhandy_dep,
+      libadwaita_dep,
       libnm_dep,
       phosh_plugins_dep,
     ],

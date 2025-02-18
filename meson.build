@@ -130,7 +130,7 @@ appstream_dep = dependency('appstream', version: '>= 1.0.0')
 ecal_dep = dependency('libecal-2.0', version: '>= 3.33.1')
 eds_dep = dependency('libedataserver-1.2', version: '>= 3.33.1')
 fribidi_dep = dependency('fribidi')
-gcr_dep = dependency('gcr-3', version: '>= 3.7.5')
+gcr_dep = dependency('gcr-4', version: '>= 4.3.0')
 glib_dep = dependency('glib-2.0', version: glib_ver_cmp)
 gio_dep = dependency('gio-2.0', version: glib_ver_cmp)
 gio_unix_dep =  dependency('gio-unix-2.0', version: glib_ver_cmp)
@@ -145,12 +145,12 @@ gmobile_dep = dependency('gmobile',
       'tests=false'
     ])
 gmodule_dep = dependency('gmodule-no-export-2.0', version: glib_ver_cmp)
-gnome_desktop_dep = dependency('gnome-desktop-3.0', version: '>=3.26')
+gnome_desktop_dep = dependency('gnome-desktop-4', version: '>=4.0')
 gobject_dep = dependency('gobject-2.0', version: glib_ver_cmp)
 gsettings_desktop_schemas_dep = dependency('gsettings-desktop-schemas', version: '>=47')
-gtk_dep = dependency('gtk+-3.0', version: '>=3.22')
-gtk_wayland_dep = dependency('gtk+-wayland-3.0', version: '>=3.22')
+gtk_dep = dependency('gtk4', version: '>=4.15')
 gudev_dep = dependency('gudev-1.0')
+libadwaita_dep = dependency('libadwaita-1')
 libcall_ui = subproject('libcall-ui',
   default_options: [
     'examples=false',
@@ -178,11 +178,6 @@ libgvc = subproject('gvc',
     'alsa=false'
   ])
 libgvc_dep = libgvc.get_variable('libgvc_dep')
-libhandy_dep = dependency('libhandy-1',
-  version: '>=1.1.90',
-  fallback: ['libhandy', 'libhandy_dep'],
-  default_options: ['introspection=disabled']
-  )
 libcall_ui_dep = libcall_ui.get_variable('libcall_ui_dep')
 libnm_dep = dependency('libnm', version: '>= 1.14')
 libpolkit_agent_dep = dependency('polkit-agent-1', version: '>= 0.122')
