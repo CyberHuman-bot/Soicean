@@ -34,7 +34,7 @@ static guint signals[N_SIGNALS];
 
 
 struct _PhoshBtDeviceRow {
-  HdyActionRow      parent;
+  AdwActionRow      parent;
 
   GtkWidget        *icon;
   GtkSpinner       *spinner;
@@ -46,7 +46,7 @@ struct _PhoshBtDeviceRow {
   GCancellable     *cancellable;
 };
 
-G_DEFINE_TYPE (PhoshBtDeviceRow, phosh_bt_device_row, HDY_TYPE_ACTION_ROW);
+G_DEFINE_TYPE (PhoshBtDeviceRow, phosh_bt_device_row, ADW_TYPE_ACTION_ROW);
 
 
 static void
@@ -67,7 +67,7 @@ bat_level_cb (PhoshBtDeviceRow *self, GParamSpec *pspec, BluetoothDevice *device
                 NULL);
 
   if (!connected || type != BLUETOOTH_BATTERY_TYPE_PERCENTAGE) {
-    hdy_action_row_set_subtitle (HDY_ACTION_ROW (self), "");
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self), "");
     self->bat_percentage = -1.0;
     return;
   }
@@ -79,7 +79,7 @@ bat_level_cb (PhoshBtDeviceRow *self, GParamSpec *pspec, BluetoothDevice *device
   self->bat_percentage = current;
   /* Translators: a battery level in percent */
   subtitle = g_strdup_printf (_("Battery %.0f%%"), self->bat_percentage);
-  hdy_action_row_set_subtitle (HDY_ACTION_ROW (self), subtitle);
+  adw_action_row_set_subtitle (ADW_ACTION_ROW (self), subtitle);
 }
 
 
@@ -148,6 +148,8 @@ phosh_bt_device_row_dispose (GObject *object)
   g_clear_object (&self->cancellable);
 
   g_clear_object (&self->device);
+
+  gtk_widget_dispose_template (GTK_WIDGET (object), PHOSH_TYPE_BT_DEVICE_ROW);
 
   G_OBJECT_CLASS (phosh_bt_device_row_parent_class)->dispose (object);
 }
