@@ -12,7 +12,7 @@ G_BEGIN_DECLS
 
 #define PHOSH_TYPE_STATUS_ICON (phosh_status_icon_get_type())
 
-G_DECLARE_DERIVABLE_TYPE (PhoshStatusIcon, phosh_status_icon, PHOSH, STATUS_ICON, GtkBin)
+G_DECLARE_DERIVABLE_TYPE (PhoshStatusIcon, phosh_status_icon, PHOSH, STATUS_ICON, GtkWidget)
 
 /**
  * PhoshStatusIconClass:
@@ -20,7 +20,7 @@ G_DECLARE_DERIVABLE_TYPE (PhoshStatusIcon, phosh_status_icon, PHOSH, STATUS_ICON
  * @idle_init: a callback to be invoked once on idle
  */
 struct _PhoshStatusIconClass {
-  GtkBinClass parent_class;
+  GtkWidgetClass parent_class;
 
   void        (*idle_init) (PhoshStatusIcon *self);
 

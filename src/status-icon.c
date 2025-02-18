@@ -44,7 +44,7 @@ typedef struct {
   guint       idle_id;
 } PhoshStatusIconPrivate;
 
-G_DEFINE_TYPE_WITH_PRIVATE (PhoshStatusIcon, phosh_status_icon, GTK_TYPE_BIN);
+G_DEFINE_TYPE_WITH_PRIVATE (PhoshStatusIcon, phosh_status_icon, GTK_TYPE_WIDGET);
 
 
 static void
@@ -138,6 +138,9 @@ phosh_status_icon_dispose (GObject *object)
   PhoshStatusIconPrivate *priv = phosh_status_icon_get_instance_private (self);
 
   g_clear_handle_id (&priv->idle_id, g_source_remove);
+  phosh_status_icon_set_extra_widget (self, NULL);
+
+  gtk_widget_dispose_template (GTK_WIDGET (object), PHOSH_TYPE_STATUS_ICON);
 
   G_OBJECT_CLASS (phosh_status_icon_parent_class)->dispose (object);
 }
@@ -156,16 +159,6 @@ phosh_status_icon_finalize (GObject *gobject)
 
 
 static void
-phosh_status_icon_destroy (GtkWidget *widget)
-{
-  PhoshStatusIcon *self = PHOSH_STATUS_ICON (widget);
-
-  phosh_status_icon_set_extra_widget (self, NULL);
-
-  GTK_WIDGET_CLASS (phosh_status_icon_parent_class)->destroy (widget);
-}
-
-static void
 phosh_status_icon_class_init (PhoshStatusIconClass *klass)
 {
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
@@ -176,8 +169,6 @@ phosh_status_icon_class_init (PhoshStatusIconClass *klass)
   object_class->constructed = phosh_status_icon_constructed;
   object_class->dispose = phosh_status_icon_dispose;
   object_class->finalize = phosh_status_icon_finalize;
-
-  widget_class->destroy = phosh_status_icon_destroy;
 
   gtk_widget_class_set_css_name (widget_class, "phosh-status-icon");
 
@@ -228,6 +219,8 @@ phosh_status_icon_class_init (PhoshStatusIconClass *klass)
 
   gtk_widget_class_bind_template_child_private (widget_class, PhoshStatusIcon, box);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshStatusIcon, image);
+
+  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 }
 
 
@@ -263,7 +256,7 @@ phosh_status_icon_set_icon_name (PhoshStatusIcon *self, const char *icon_name)
   if (!g_strcmp0 (old_icon_name, icon_name))
     return;
 
-  gtk_image_set_from_icon_name (GTK_IMAGE (priv->image), icon_name, -1);
+  gtk_image_set_from_icon_name (GTK_IMAGE (priv->image), icon_name);
 
   g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_STATUS_ICON_PROP_ICON_NAME]);
 }
@@ -328,10 +321,10 @@ phosh_status_icon_set_extra_widget (PhoshStatusIcon *self, GtkWidget *widget)
     return;
 
   if (priv->extra_widget != NULL)
-    gtk_container_remove (GTK_CONTAINER (priv->box), priv->extra_widget);
+    gtk_box_remove (priv->box, priv->extra_widget);
 
   if (widget != NULL)
-    gtk_container_add (GTK_CONTAINER (priv->box), widget);
+    gtk_box_append (priv->box, widget);
 
   priv->extra_widget = widget;
 
