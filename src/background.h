@@ -10,7 +10,7 @@
 #include "monitor/monitor.h"
 
 #define GNOME_DESKTOP_USE_UNSTABLE_API
-#include <libgnome-desktop/gnome-bg.h>
+#include <gnome-bg/gnome-bg.h>
 
 #include <gtk/gtk.h>
 

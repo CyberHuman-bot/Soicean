@@ -451,6 +451,7 @@ phosh_deps = [
   glib_dep,
   gmodule_dep,
   gmobile_dep,
+  gnome_bg_dep,
   gnome_bluetooth_custom_dep,
   gnome_bluetooth_headers_dep,
   gnome_desktop_dep,
