@@ -70,7 +70,7 @@ update_image (GvcChannelBar *self)
 
   if (self->icon_name) {
       gicon = g_themed_icon_new_with_default_fallbacks (self->icon_name);
-      gtk_image_set_from_gicon (GTK_IMAGE (self->image), gicon, -1);
+      gtk_image_set_from_gicon (GTK_IMAGE (self->image), gicon);
   }
 
   gtk_widget_set_visible (self->image, self->icon_name != NULL);
@@ -119,7 +119,9 @@ gvc_channel_bar_get_adjustment (GvcChannelBar *self)
 
 static gboolean
 on_scale_button_press_event (GtkWidget      *widget,
-                             GdkEventButton *event,
+                             int             n_press,
+                             double          x,
+                             double          y,
                              GvcChannelBar  *self)
 {
   self->click_lock = TRUE;
@@ -130,7 +132,9 @@ on_scale_button_press_event (GtkWidget      *widget,
 
 static gboolean
 on_scale_button_release_event (GtkWidget      *widget,
-                               GdkEventButton *event,
+                               int             n_press,
+                               double          x,
+                               double          y,
                                GvcChannelBar  *self)
 {
   double value;
@@ -288,6 +292,15 @@ gvc_channel_bar_get_property (GObject     *object,
 
 
 static void
+gvc_channel_bar_dispose (GObject *object)
+{
+  gtk_widget_dispose_template (GTK_WIDGET (object), GVC_TYPE_CHANNEL_BAR);
+
+  G_OBJECT_CLASS (gvc_channel_bar_parent_class)->finalize (object);
+}
+
+
+static void
 gvc_channel_bar_finalize (GObject *object)
 {
   GvcChannelBar *self = GVC_CHANNEL_BAR (object);
@@ -304,6 +317,7 @@ gvc_channel_bar_class_init (GvcChannelBarClass *klass)
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
+  object_class->dispose = gvc_channel_bar_dispose;
   object_class->finalize = gvc_channel_bar_finalize;
   object_class->set_property = gvc_channel_bar_set_property;
   object_class->get_property = gvc_channel_bar_get_property;
@@ -370,8 +384,6 @@ gvc_channel_bar_init (GvcChannelBar *self)
   gtk_adjustment_set_upper (self->adjustment, ADJUSTMENT_MAX_NORMAL);
   gtk_adjustment_set_step_increment (self->adjustment, ADJUSTMENT_MAX_NORMAL / 100.0);
   gtk_adjustment_set_page_increment (self->adjustment, ADJUSTMENT_MAX_NORMAL / 10.0);
-
-  gtk_widget_add_events (self->scale, GDK_SCROLL_MASK);
 }
 
 
