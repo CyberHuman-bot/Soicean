@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk+" version="3.24"/>
+  <requires lib="gtk" version="4.0"/>
   <template class="PhoshNetworkAuthPrompt" parent="PhoshSystemModalDialog">
     <signal name="dialog-canceled" handler="on_dialog_canceled"/>
+    <property name="default-widget">connect_button</property>
     <property name="title" translatable="yes">Authentication required</property>
     <child type="phosh-dialog-content">
       <object class="GtkBox">
@@ -37,18 +38,12 @@
         <property name="label" translatable="yes">_Cancel</property>
         <signal name="clicked" handler="on_dialog_canceled" swapped="yes"/>
       </object>
-      <packing>
-        <property name="fill">1</property>
-        <property name="position">0</property>
-      </packing>
     </child>
     <!-- Connect button -->
     <child type="phosh-dialog-button">
       <object class="GtkButton" id="connect_button">
         <property name="visible">1</property>
         <property name="sensitive">0</property>
-        <property name="can-default">1</property>
-        <property name="has-default">1</property>
         <property name="valign">center</property>
         <property name="use-underline">1</property>
         <property name="label" translatable="yes">C_onnect</property>
@@ -57,10 +52,6 @@
           <class name="suggested-action"/>
         </style>
       </object>
-      <packing>
-        <property name="fill">1</property>
-        <property name="position">1</property>
-      </packing>
     </child>
     <style>
       <class name="phosh-network-auth-prompt"/>
@@ -75,11 +66,11 @@
         <property name="visible">1</property>
         <property name="halign">end</property>
         <property name="label" translatable="yes">Password:</property>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left-attach">0</property>
-        <property name="top-attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="PhoshPasswordEntry" id="wpa_password_entry">
@@ -90,11 +81,11 @@
         <property name="activates-default">1</property>
         <property name="buffer">password_buffer</property>
         <signal name="changed" handler="network_prompt_wpa_password_changed_cb" swapped="yes"/>
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left-attach">1</property>
-        <property name="top-attach">0</property>
-      </packing>
     </child>
   </object>
   <!-- Grid for VPN credentials -->
@@ -102,6 +93,6 @@
     <property name="visible">1</property>
     <property name="column-spacing">12</property>
   </object>
-  <object class="GcrSecureEntryBuffer" id="username_buffer"/>
-  <object class="GcrSecureEntryBuffer" id="password_buffer"/>
+  <object class="GtkPasswordEntryBuffer" id="username_buffer"/>
+  <object class="GtkPasswordEntryBuffer" id="password_buffer"/>
 </interface>
