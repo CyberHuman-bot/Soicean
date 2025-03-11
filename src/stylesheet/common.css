@@ -692,11 +692,17 @@ phosh-notification-content {
 
 phosh-notification-content .message-area {
   padding: 12px 12px 9px 12px;
+  border-left: 1px solid @phosh_borders_color;
+  border-right: 1px solid @phosh_borders_color;
 }
 
 .phosh-notification-body:focus {
   box-shadow: inset 0 0 0 2px @theme_selected_bg_color;
   outline-style: none;
+}
+
+phosh-notification-content:active:not(:only-child) .message-area {
+  background-color: shade(@phosh_notification_bg_color, 1.14);
 }
 
 phosh-notification-content .message-area image {
