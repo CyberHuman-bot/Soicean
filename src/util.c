@@ -45,7 +45,8 @@ static gboolean have_gnome_software = -1;
 void
 phosh_cp_widget_destroy (void *widget)
 {
-  gtk_widget_destroy (GTK_WIDGET (widget));
+  g_return_if_fail (GTK_IS_WINDOW (widget));
+  gtk_window_destroy (GTK_WINDOW (widget));
 }
 
 
@@ -419,8 +420,6 @@ phosh_util_gesture_is_touch (GtkGestureSingle *gesture)
   GdkDevice *device;
 
 #define PHOSH_BUTTON_MASK (GDK_BUTTON_PRESS  |   \
-                           GDK_2BUTTON_PRESS |   \
-                           GDK_3BUTTON_PRESS |   \
                            GDK_BUTTON_RELEASE)
 
   g_return_val_if_fail (GTK_IS_GESTURE_SINGLE (gesture), FALSE);
@@ -431,11 +430,10 @@ phosh_util_gesture_is_touch (GtkGestureSingle *gesture)
   if (event == NULL)
     return FALSE;
 
-  if ((event->type & PHOSH_BUTTON_MASK) == 0)
+  if ((gdk_event_get_event_type ((GdkEvent *) event) & PHOSH_BUTTON_MASK) == 0)
     return FALSE;
 
-  device = gdk_event_get_source_device (event);
-
+  device = gtk_gesture_get_device (GTK_GESTURE (gesture));
   if (device == NULL)
     return FALSE;
 
@@ -477,12 +475,10 @@ phosh_util_have_gnome_software (gboolean scan)
 void
 phosh_util_toggle_style_class (GtkWidget *widget, const char *style_class, gboolean toggle)
 {
-  GtkStyleContext *context = gtk_widget_get_style_context (widget);
-
   if (toggle)
-    gtk_style_context_add_class (context, style_class);
+    gtk_widget_add_css_class (widget, style_class);
   else
-    gtk_style_context_remove_class (context, style_class);
+    gtk_widget_remove_css_class (widget, style_class);
 }
 
 
