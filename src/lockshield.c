@@ -35,9 +35,7 @@ phosh_lockshield_constructed (GObject *object)
 
   G_OBJECT_CLASS (phosh_lockshield_parent_class)->constructed (object);
 
-  gtk_style_context_add_class (
-      gtk_widget_get_style_context (GTK_WIDGET (self)),
-      "phosh-lockshield");
+  gtk_widget_add_css_class (GTK_WIDGET (self), "phosh-lockshield");
 }
 
 
