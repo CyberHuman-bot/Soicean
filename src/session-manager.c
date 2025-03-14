@@ -246,7 +246,8 @@ static void
 on_stop (PhoshSessionManager                        *self,
          PhoshSessionClientPrivateDBusClientPrivate *object)
 {
-  gtk_main_quit ();
+  // FIXME Port to GTK 4
+  // gtk_main_quit ();
 }
 
 
