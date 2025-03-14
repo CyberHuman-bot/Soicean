@@ -21,8 +21,6 @@
 #include "util.h"
 
 #include <gmobile.h>
-#include <gdesktop-enums.h>
-#include <gdk/gdkwayland.h>
 
 #define SCREENSAVER_SETTINGS "org.gnome.desktop.screensaver"
 #define KEY_PICTURE_URI       "picture-uri"
@@ -395,7 +393,7 @@ lockscreen_lock (PhoshLockscreenManager *self)
     g_message ("No primary monitor to lock");
 
   /* Lock all other outputs */
-  self->shields = g_ptr_array_new_with_free_func ((GDestroyNotify) (gtk_widget_destroy));
+  self->shields = g_ptr_array_new_with_free_func ((GDestroyNotify) (gtk_window_destroy));
   for (int i = 0; i < phosh_monitor_manager_get_num_monitors (monitor_manager); i++) {
     PhoshMonitor *monitor = phosh_monitor_manager_get_monitor (monitor_manager, i);
 
