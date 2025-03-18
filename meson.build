@@ -149,6 +149,14 @@ gmodule_dep = dependency('gmodule-no-export-2.0', version: glib_ver_cmp)
 gnome_desktop_dep = dependency('gnome-desktop-4', version: '>=4.0')
 gobject_dep = dependency('gobject-2.0', version: glib_ver_cmp)
 gsettings_desktop_schemas_dep = dependency('gsettings-desktop-schemas', version: '>=47')
+gtk4_layer_shell_dep = dependency('gtk4-layer-shell',
+  default_options: [
+    'examples=false',
+    'docs=false',
+    'tests=false',
+    'smoke-tests=false',
+    'introspection=false',
+    'vapi=false'])
 gtk_dep = dependency('gtk4', version: '>=4.15')
 gudev_dep = dependency('gudev-1.0')
 libadwaita_dep = dependency('libadwaita-1')

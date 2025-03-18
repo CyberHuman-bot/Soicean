@@ -442,6 +442,7 @@ gnome_bluetooth_custom_dep = gnome_bluetooth_dep.partial_dependency(
 )
 
 phosh_deps = [
+  gtk4_layer_shell_dep,
   appstream_dep,
   libsoup_dep,
   fribidi_dep,
