@@ -3,7 +3,6 @@ subdir('monitor')
 subdir('notifications')
 subdir('wwan')
 subdir('settings')
-subdir('gtk-list-models')
 
 phosh_enums_header_subdir = 'phosh'
 
@@ -484,7 +483,6 @@ phosh_lib_inc = [root_inc,
                  phosh_wwan_inc,
                  proto_inc,
                  dbus_inc,
-                 phosh_gtk_list_models_inc,
   ]
 
 # A static library used by tests and tools
@@ -494,7 +492,6 @@ phosh_tool_lib = static_library('phosh-tool',
     phosh_tool_headers,
     phosh_generated_headers,
     phosh_generated_sources,
-    phosh_gtk_list_models_sources,
   ],
   include_directories: phosh_lib_inc,
   dependencies: phosh_deps,
