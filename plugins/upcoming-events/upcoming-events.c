@@ -309,7 +309,7 @@ on_num_days_changed (PhoshUpcomingEvents *self)
 
   for (int i = 0; i < self->event_lists->len; i++) {
     GtkWidget *child = g_ptr_array_index (self->event_lists, i);
-    gtk_container_remove (GTK_CONTAINER (self->events_box), child);
+    gtk_box_remove (self->events_box, child);
   }
   g_ptr_array_remove_range (self->event_lists, 0, self->event_lists->len);
 
@@ -320,7 +320,7 @@ on_num_days_changed (PhoshUpcomingEvents *self)
                                           "model", self->events,
                                           "visible", TRUE,
                                           NULL);
-    gtk_container_add (GTK_CONTAINER (self->events_box), event_list);
+    gtk_box_append (self->events_box, event_list);
     g_ptr_array_add (self->event_lists, event_list);
   }
 
@@ -396,9 +396,9 @@ phosh_upcoming_events_init (PhoshUpcomingEvents *self)
   css_provider = gtk_css_provider_new ();
   gtk_css_provider_load_from_resource (css_provider,
                                        "/mobi/phosh/plugins/upcoming-events/stylesheet/common.css");
-  gtk_style_context_add_provider_for_screen (gdk_screen_get_default (),
-                                             GTK_STYLE_PROVIDER (css_provider),
-                                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  gtk_style_context_add_provider_for_display (gdk_display_get_default (),
+                                              GTK_STYLE_PROVIDER (css_provider),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
   tz = g_file_new_for_path ("/etc/localtime");
   self->tz_monitor = g_file_monitor_file (tz, 0, NULL, NULL);
