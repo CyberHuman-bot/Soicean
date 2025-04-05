@@ -611,7 +611,8 @@ if enable_introspection or bindings_lib
     export_packages: 'libphosh-@0@'.format(libphosh_api_version),
     symbol_prefix: 'phosh',
     identifier_prefix: 'Phosh',
-    link_with: phosh_lib,
+    # TODO: workaround until phosh itself uses search
+    link_with : [phosh_lib, phosh_tool_lib],
     includes: [
       'Gcr-3',
       'Gio-2.0',
