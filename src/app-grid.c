@@ -47,6 +47,7 @@ struct _PhoshAppGridPrivate {
   GtkWidget *deck;
   GtkWidget *search_entry;
   GtkWidget *app_search;
+  GtkWidget *search;
   GtkWidget *favs;
   GtkWidget *favs_revealer;
   GtkWidget *scrolled_window;
@@ -719,6 +720,7 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
   gtk_widget_class_set_template_from_resource (widget_class, "/mobi/phosh/ui/app-grid.ui");
 
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, app_search);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, search);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_img);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_lbl);
@@ -752,6 +754,32 @@ GtkWidget *
 phosh_app_grid_new (void)
 {
   return g_object_new (PHOSH_TYPE_APP_GRID, NULL);
+}
+
+
+GtkWidget *
+phosh_app_grid_get_search_flowbox (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), NULL);
+
+  priv = phosh_app_grid_get_instance_private (self);
+
+  return priv->search;
+}
+
+
+GtkWidget *
+phosh_app_grid_get_search_entry (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), NULL);
+
+  priv = phosh_app_grid_get_instance_private (self);
+
+  return priv->search_entry;
 }
 
 
