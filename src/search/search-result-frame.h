@@ -10,6 +10,7 @@
 
 #include <gtk/gtk.h>
 
+#include "search-client.h"
 #include "search-result-source.h"
 
 G_BEGIN_DECLS
@@ -22,6 +23,9 @@ G_DECLARE_FINAL_TYPE (PhoshSearchResultFrame, phosh_search_result_frame, PHOSH, 
 
 
 GtkWidget         *phosh_search_result_frame_new         (void);
+GtkWidget         *phosh_search_result_frame_new_from_client (PhoshSearchClient *client);
+GtkWidget         *phosh_search_result_frame_new_from_source (PhoshSearchResultSource *source,
+                                                              PhoshSearchClient       *client);
 void               phosh_search_result_frame_bind_source (PhoshSearchResultFrame  *self,
                                                           PhoshSearchResultSource *source);
 

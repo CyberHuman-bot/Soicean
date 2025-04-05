@@ -3,7 +3,8 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Author: Zander Brown <zbrown@gnome.org>
+ * Authors: Zander Brown <zbrown@gnome.org>
+ *          Gotam Gorabh <gautamy672@gmail.com>
  */
 
 #define G_LOG_DOMAIN "phosh-search-result-frame"
@@ -61,13 +62,36 @@ phosh_search_result_frame_dispose (GObject *object)
 
 
 static void
+result_activated (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  g_autoptr (GError) error = NULL;
+  gboolean success;
+
+  success = phosh_search_client_activate_result_finish (PHOSH_SEARCH_CLIENT (source), result, &error);
+
+  if (!success)
+    g_warning ("Failed to activate result: %s", error->message);
+}
+
+
+static void
 item_activated (GtkListBox             *list,
                 GtkListBoxRow          *row,
                 PhoshSearchResultFrame *self)
 {
-  g_return_if_fail (PHOSH_IS_SEARCH_RESULT_FRAME (self));
+  PhoshSearchResultContent *result_content = PHOSH_SEARCH_RESULT_CONTENT (row);
+  PhoshSearchResult *result = phosh_search_result_content_get_result (result_content);
+  PhoshSearchClient *client = PHOSH_SEARCH_CLIENT (g_object_get_data (G_OBJECT (self), "client"));
 
-  /* TODO */
+  g_return_if_fail (PHOSH_IS_SEARCH_RESULT_FRAME (self));
+  g_return_if_fail (PHOSH_IS_SEARCH_RESULT_CONTENT (row));
+  g_return_if_fail (PHOSH_IS_SEARCH_CLIENT (client));
+
+  phosh_search_client_activate_result (client,
+                                       phosh_search_result_source_get_id (self->source),
+                                       phosh_search_result_get_id (result),
+                                       result_activated,
+                                       NULL);
 }
 
 
@@ -110,6 +134,36 @@ GtkWidget *
 phosh_search_result_frame_new (void)
 {
   return g_object_new (PHOSH_TYPE_SEARCH_RESULT_FRAME, NULL);
+}
+
+
+GtkWidget *
+phosh_search_result_frame_new_from_client (PhoshSearchClient *client)
+{
+  GtkWidget *frame;
+
+  g_return_val_if_fail (PHOSH_IS_SEARCH_CLIENT (client), NULL);
+
+  frame = phosh_search_result_frame_new ();
+  g_object_set_data (G_OBJECT (frame), "client", PHOSH_SEARCH_CLIENT (client));
+
+  return frame;
+}
+
+
+GtkWidget *
+phosh_search_result_frame_new_from_source (PhoshSearchResultSource *source,
+                                           PhoshSearchClient       *client)
+{
+  GtkWidget *frame;
+
+  g_return_val_if_fail (PHOSH_IS_SEARCH_RESULT_SOURCE (source), NULL);
+
+  frame = phosh_search_result_frame_new_from_client (client);
+
+  phosh_search_result_frame_bind_source (PHOSH_SEARCH_RESULT_FRAME (frame), source);
+
+  return frame;
 }
 
 

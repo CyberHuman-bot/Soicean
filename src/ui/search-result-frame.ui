@@ -68,7 +68,7 @@
             <property name="hexpand">1</property>
             <property name="vexpand">1</property>
             <property name="selection-mode">none</property>
-            <signal name="row-activated" handler="item_activated" swapped="yes"/>
+            <signal name="row-activated" handler="item_activated" swapped="no"/>
           </object>
           <packing>
             <property name="left-attach">0</property>
