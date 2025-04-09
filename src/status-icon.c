@@ -27,7 +27,6 @@
 enum {
   PHOSH_STATUS_ICON_PROP_0,
   PHOSH_STATUS_ICON_PROP_ICON_NAME,
-  PHOSH_STATUS_ICON_PROP_ICON_SIZE,
   PHOSH_STATUS_ICON_PROP_PIXEL_SIZE,
   PHOSH_STATUS_ICON_PROP_EXTRA_WIDGET,
   PHOSH_STATUS_ICON_PROP_INFO,
@@ -39,7 +38,6 @@ typedef struct {
   GtkBox      *box;
   GtkWidget   *image;
   GtkWidget   *extra_widget;
-  GtkIconSize  icon_size;
   guint        pixel_size;
   char        *info;
 
@@ -60,11 +58,6 @@ phosh_status_icon_set_property (GObject      *object,
   switch (property_id) {
   case PHOSH_STATUS_ICON_PROP_ICON_NAME:
     phosh_status_icon_set_icon_name (self, g_value_get_string (value));
-    break;
-  case PHOSH_STATUS_ICON_PROP_ICON_SIZE:
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    phosh_status_icon_set_icon_size (self, g_value_get_enum (value));
-    G_GNUC_END_IGNORE_DEPRECATIONS
     break;
   case PHOSH_STATUS_ICON_PROP_PIXEL_SIZE:
     phosh_status_icon_set_pixel_size (self, g_value_get_uint (value));
@@ -92,11 +85,6 @@ phosh_status_icon_get_property (GObject    *object,
   switch (property_id) {
   case PHOSH_STATUS_ICON_PROP_ICON_NAME:
     g_value_take_string (value, phosh_status_icon_get_icon_name (self));
-    break;
-  case PHOSH_STATUS_ICON_PROP_ICON_SIZE:
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    g_value_set_enum (value, phosh_status_icon_get_icon_size (self));
-    G_GNUC_END_IGNORE_DEPRECATIONS
     break;
   case PHOSH_STATUS_ICON_PROP_PIXEL_SIZE:
     g_value_set_uint (value, phosh_status_icon_get_pixel_size (self));
@@ -203,16 +191,6 @@ phosh_status_icon_class_init (PhoshStatusIconClass *klass)
                          NULL,
                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY);
   /**
-   * PhoshStatusIcon:icon-size:
-   *
-   * The size of the icon to display in the widget
-   */
-  props[PHOSH_STATUS_ICON_PROP_ICON_SIZE] =
-    g_param_spec_enum ("icon-size", "", "",
-                       GTK_TYPE_ICON_SIZE,
-                       GTK_ICON_SIZE_LARGE_TOOLBAR,
-                       G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY);
-  /**
    * PhoshStatusIcon:pixel-size:
    *
    * The size of the icon to display in the widget
@@ -260,7 +238,6 @@ phosh_status_icon_init (PhoshStatusIcon *self)
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
-  priv->icon_size = GTK_ICON_SIZE_LARGE_TOOLBAR;
   priv->pixel_size = 24;
 }
 
@@ -305,83 +282,6 @@ phosh_status_icon_get_icon_name (PhoshStatusIcon *self)
   g_object_get (priv->image, "icon-name", &icon_name, NULL);
 
   return icon_name;
-}
-
-/**
- * phosh_status_icon_set_icon_size:
- * @self: The status-icon
- * @size: The size of icon
- *
- * Set the size of status-icon.
- *
- * Deprecated: 0.47: Use [method@Phosh.StatusIcon.set_pixel_size].
- */
-void
-phosh_status_icon_set_icon_size (PhoshStatusIcon *self, GtkIconSize size)
-{
-  PhoshStatusIconPrivate *priv;
-  guint pixel_size;
-  g_return_if_fail (PHOSH_IS_STATUS_ICON (self));
-
-  priv = phosh_status_icon_get_instance_private (self);
-
-  if (priv->icon_size == size)
-    return;
-
-  priv->icon_size = size;
-
-  switch (size) {
-  case GTK_ICON_SIZE_INVALID:
-    pixel_size = 0;
-    break;
-  case GTK_ICON_SIZE_MENU:
-    pixel_size = 16;
-    break;
-  case GTK_ICON_SIZE_SMALL_TOOLBAR:
-    pixel_size = 16;
-    break;
-  case GTK_ICON_SIZE_LARGE_TOOLBAR:
-    pixel_size = 24;
-    break;
-  case GTK_ICON_SIZE_BUTTON:
-    pixel_size = 16;
-    break;
-  case GTK_ICON_SIZE_DND:
-    pixel_size = 32;
-    break;
-  case GTK_ICON_SIZE_DIALOG:
-    pixel_size = 48;
-    break;
-  default:
-    g_critical ("Unknown size %d", size);
-    return;
-  }
-
-  phosh_status_icon_set_pixel_size (self, pixel_size);
-
-  g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_STATUS_ICON_PROP_ICON_SIZE]);
-}
-
-/**
- * phosh_status_icon_get_icon_size:
- * @self: The status-icon
- *
- * Return the size of status-icon.
- *
- * Returns: The size of status-icon.
- *
- * Deprecated: 0.47: Use [method@Phosh.StatusIcon.get_pixel_size].
- */
-GtkIconSize
-phosh_status_icon_get_icon_size (PhoshStatusIcon *self)
-{
-  PhoshStatusIconPrivate *priv;
-
-  g_return_val_if_fail (PHOSH_IS_STATUS_ICON (self), 0);
-
-  priv = phosh_status_icon_get_instance_private (self);
-
-  return priv->icon_size;
 }
 
 
