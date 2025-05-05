@@ -211,6 +211,7 @@ pipewire_dep = dependency('libpipewire-0.3', version: '>= 1.4.9')
 upower_glib_dep = dependency('upower-glib', version: '>=1.90')
 wayland_client_dep = dependency('wayland-client', version: '>=1.14')
 wayland_protos_dep = dependency('wayland-protocols', version: '>=1.12')
+wireplumber_dep = dependency('wireplumber-0.5')
 
 code = '''
 #include <linux/rfkill.h>
