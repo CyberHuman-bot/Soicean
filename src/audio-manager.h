@@ -15,5 +15,6 @@ G_BEGIN_DECLS
 G_DECLARE_FINAL_TYPE (PhoshAudioManager, phosh_audio_manager, PHOSH, AUDIO_MANAGER, GObject)
 
 PhoshAudioManager *phosh_audio_manager_get_default (void);
+const char *       phosh_audio_manager_get_volume_control (PhoshAudioManager *self);
 
 G_END_DECLS

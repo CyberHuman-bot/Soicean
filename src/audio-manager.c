@@ -277,3 +277,12 @@ phosh_audio_manager_get_default (void)
 
   return instance;
 }
+
+
+const char *
+phosh_audio_manager_get_volume_control (PhoshAudioManager *self)
+{
+  g_return_val_if_fail (PHOSH_IS_AUDIO_MANAGER (self), NULL);
+
+  return self->volume_control;
+}

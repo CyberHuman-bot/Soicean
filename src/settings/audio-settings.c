@@ -12,6 +12,7 @@
 
 #include <pulse/pulseaudio.h>
 
+#include "audio-manager.h"
 #include "fading-label.h"
 #include "settings/audio-device-row.h"
 #include "settings/audio-device.h"
@@ -48,6 +49,9 @@ struct _PhoshAudioSettings {
   GvcMixerControl   *mixer_control;
 
   /* Volume slider */
+  GvcMixerStream    *volume_mixer;
+  char              *volume_control;
+  /* Volume slider icon */
   GvcMixerStream    *output_stream;
   gboolean           allow_volume_above_100_percent;
   gboolean           setting_volume;
@@ -67,24 +71,86 @@ struct _PhoshAudioSettings {
 G_DEFINE_TYPE (PhoshAudioSettings, phosh_audio_settings, GTK_TYPE_BIN)
 
 
+static void update_output_vol_bar (PhoshAudioSettings *self, GvcMixerStream *stream);
+
 static void
-update_output_vol_bar (PhoshAudioSettings *self)
+on_volume_mixer_notify_is_muted (GvcMixerStream *stream, GParamSpec *pspec, gpointer data)
+{
+  PhoshAudioSettings *self = PHOSH_AUDIO_SETTINGS (data);
+  gboolean muted;
+
+  muted = gvc_mixer_stream_get_is_muted (stream);
+  if (!self->setting_volume) {
+    gvc_channel_bar_set_is_muted (GVC_CHANNEL_BAR (self->output_vol_bar), muted);
+    if (!muted)
+      update_output_vol_bar (self, self->volume_mixer);
+  }
+}
+
+
+static void
+on_volume_mixer_notify_volume (GvcMixerStream *stream, GParamSpec *pspec, gpointer data)
+{
+  PhoshAudioSettings *self = PHOSH_AUDIO_SETTINGS (data);
+
+  if (!self->setting_volume)
+    update_output_vol_bar (self, self->volume_mixer);
+}
+
+
+static void
+on_volume_control_changed (PhoshAudioSettings *self, GParamSpec *pspec, PhoshAudioManager *manager)
+{
+  GvcMixerStream *volume_mixer;
+  const char *volume_control;
+
+  volume_control = phosh_audio_manager_get_volume_control (manager);
+  g_debug ("New audio control: %s", volume_control);
+  if (!volume_control)
+    return;
+
+  g_free (self->volume_control);
+  self->volume_control = g_strdup (volume_control);
+
+  volume_mixer = phosh_audio_devices_get_mixer (self->audio_output_devices, self->volume_control);
+  g_return_if_fail (volume_mixer);
+
+  if (self->volume_mixer)
+    g_signal_handlers_disconnect_by_data (self->volume_mixer, self);
+
+  g_debug ("Updating volume mixer %p", volume_mixer);
+  g_set_object (&self->volume_mixer, volume_mixer);
+
+  g_signal_connect_object (self->volume_mixer,
+                           "notify::volume",
+                           G_CALLBACK (on_volume_mixer_notify_volume),
+                           self, 0);
+
+  g_signal_connect_object (self->volume_mixer,
+                           "notify::is-muted",
+                           G_CALLBACK (on_volume_mixer_notify_is_muted),
+                           self, 0);
+}
+
+
+static void
+update_output_vol_bar (PhoshAudioSettings *self, GvcMixerStream *stream)
 {
   GtkAdjustment *adj;
 
   self->setting_volume = TRUE;
   gvc_channel_bar_set_base_volume (GVC_CHANNEL_BAR (self->output_vol_bar),
-                                   gvc_mixer_stream_get_base_volume (self->output_stream));
+                                   gvc_mixer_stream_get_base_volume (stream));
   gvc_channel_bar_set_is_amplified (GVC_CHANNEL_BAR (self->output_vol_bar),
                                     self->allow_volume_above_100_percent &&
-                                    gvc_mixer_stream_get_can_decibel (self->output_stream));
+                                    gvc_mixer_stream_get_can_decibel (stream));
   adj = GTK_ADJUSTMENT (gvc_channel_bar_get_adjustment (GVC_CHANNEL_BAR (self->output_vol_bar)));
-  g_debug ("Adjusting volume to %d", gvc_mixer_stream_get_volume (self->output_stream));
-  gtk_adjustment_set_value (adj, gvc_mixer_stream_get_volume (self->output_stream));
+  g_debug ("Adjusting volume to %d", gvc_mixer_stream_get_volume (stream));
+  gtk_adjustment_set_value (adj, gvc_mixer_stream_get_volume (stream));
   self->setting_volume = FALSE;
 }
 
-
+#if 0
 static void
 output_stream_notify_is_muted_cb (GvcMixerStream *stream, GParamSpec *pspec, gpointer data)
 {
@@ -95,7 +161,7 @@ output_stream_notify_is_muted_cb (GvcMixerStream *stream, GParamSpec *pspec, gpo
   if (!self->setting_volume) {
     gvc_channel_bar_set_is_muted (GVC_CHANNEL_BAR (self->output_vol_bar), muted);
     if (!muted)
-      update_output_vol_bar (self);
+      update_output_vol_bar (self, self->output_stream);
   }
 }
 
@@ -106,9 +172,9 @@ output_stream_notify_volume_cb (GvcMixerStream *stream, GParamSpec *pspec, gpoin
   PhoshAudioSettings *self = PHOSH_AUDIO_SETTINGS (data);
 
   if (!self->setting_volume)
-    update_output_vol_bar (self);
+    update_output_vol_bar (self, self->output_stream);
 }
-
+#endif
 
 static gboolean
 stream_uses_headphones (GvcMixerStream *stream)
@@ -186,6 +252,7 @@ mixer_control_output_update_cb (GvcMixerControl *mixer, guint id, gpointer data)
   g_set_object (&self->output_stream, gvc_mixer_control_get_default_sink (self->mixer_control));
   g_return_if_fail (self->output_stream);
 
+#if 0
   g_signal_connect_object (self->output_stream,
                            "notify::volume",
                            G_CALLBACK (output_stream_notify_volume_cb),
@@ -195,14 +262,18 @@ mixer_control_output_update_cb (GvcMixerControl *mixer, guint id, gpointer data)
                            "notify::is-muted",
                            G_CALLBACK (output_stream_notify_is_muted_cb),
                            self, 0);
+#endif
 
+  /* Track port for icon */
   g_signal_connect_object (self->output_stream,
                            "notify::port",
                            G_CALLBACK (on_output_stream_port_changed),
                            self, 0);
   on_output_stream_port_changed (self->output_stream, NULL, self);
 
-  update_output_vol_bar (self);
+#if 0
+  update_output_vol_bar (self, self->output_stream);
+#endif
 }
 
 
@@ -212,8 +283,10 @@ vol_bar_value_changed_cb (GvcChannelBar *bar, PhoshAudioSettings *self)
   double volume, rounded;
   g_autofree char *name = NULL;
 
+#if 0
   if (!self->output_stream)
     self->output_stream = g_object_ref (gvc_mixer_control_get_default_sink (self->mixer_control));
+#endif
 
   volume = gvc_channel_bar_get_volume (bar);
   rounded = round (volume);
@@ -221,11 +294,11 @@ vol_bar_value_changed_cb (GvcChannelBar *bar, PhoshAudioSettings *self)
   g_object_get (self->output_vol_bar, "name", &name, NULL);
   g_debug ("Setting stream volume %lf (rounded: %lf) for bar '%s'", volume, rounded, name);
 
-  g_return_if_fail (self->output_stream);
-  if (gvc_mixer_stream_set_volume (self->output_stream, (pa_volume_t) rounded) != FALSE)
-    gvc_mixer_stream_push_volume (self->output_stream);
+  g_return_if_fail (self->volume_mixer);
+  if (gvc_mixer_stream_set_volume (self->volume_mixer, (pa_volume_t) rounded) != FALSE)
+    gvc_mixer_stream_push_volume (self->volume_mixer);
 
-  gvc_mixer_stream_change_is_muted (self->output_stream, (int) rounded == 0);
+  gvc_mixer_stream_change_is_muted (self->volume_mixer, (int) rounded == 0);
 }
 
 
@@ -294,6 +367,7 @@ phosh_audio_settings_dispose (GObject *object)
 {
   PhoshAudioSettings *self = PHOSH_AUDIO_SETTINGS (object);
 
+  g_clear_object (&self->volume_mixer);
   g_clear_object (&self->output_stream);
   g_clear_object (&self->audio_output_devices);
   g_clear_object (&self->audio_input_devices);
@@ -308,6 +382,7 @@ phosh_audio_settings_finalize (GObject *object)
   PhoshAudioSettings *self = PHOSH_AUDIO_SETTINGS (object);
 
   g_clear_object (&self->mixer_control);
+  g_clear_pointer (&self->volume_control, g_free);
 
   G_OBJECT_CLASS (phosh_audio_settings_parent_class)->finalize (object);
 }
@@ -371,6 +446,8 @@ transform_toggle_stack_child_name (GBinding     *binding,
 static void
 phosh_audio_settings_init (PhoshAudioSettings *self)
 {
+  PhoshAudioManager *audio_manager = phosh_audio_manager_get_default ();
+
   gtk_widget_init_template (GTK_WIDGET (self));
 
   self->mixer_control = gvc_mixer_control_new (_("Phone Shell Volume Control"));
@@ -414,6 +491,13 @@ phosh_audio_settings_init (PhoshAudioSettings *self)
   g_object_bind_property (self->audio_input_devices, "has-devices",
                           self->box_audio_input_devices, "visible",
                           G_BINDING_DEFAULT | G_BINDING_SYNC_CREATE);
+
+  g_signal_connect_object (audio_manager,
+                           "notify::volume-control",
+                           G_CALLBACK (on_volume_control_changed),
+                           self,
+                           G_CONNECT_SWAPPED);
+  on_volume_control_changed (self, NULL, audio_manager);
 }
 
 
