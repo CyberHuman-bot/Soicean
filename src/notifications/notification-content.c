@@ -13,6 +13,7 @@
 
 #include <gio/gdesktopappinfo.h>
 #include <gmobile.h>
+#include <math.h>
 
 /**
  * PhoshNotificationContent:
@@ -33,21 +34,33 @@ static GParamSpec *props[LAST_PROP];
 struct _PhoshNotificationContent {
   GtkListBoxRow parent;
 
+  PhoshSwipeAwayBin *hide_bin;
+  GtkRevealer *revealer;
+
   PhoshNotification *notification;
 
   GtkWidget *msg_body;
+  GtkWidget *box;
   GtkWidget *lbl_summary;
   GtkWidget *lbl_body;
   GtkWidget *img_image;
   GtkWidget *box_actions;
 
   gboolean   show_body;
+  gboolean   disable_actions;
   GStrv      action_filter_keys;
+
+  int start_x;
+  int start_y;
+
+  GtkGesture *header_click_gesture;
 };
 typedef struct _PhoshNotificationContent PhoshNotificationContent;
 
 
 G_DEFINE_TYPE (PhoshNotificationContent, phosh_notification_content, GTK_TYPE_LIST_BOX_ROW)
+
+#define DRAG_THRESHOLD_DISTANCE 16
 
 
 static gboolean
@@ -221,6 +234,122 @@ on_actions_changed (PhoshNotification        *notification,
 }
 
 
+static void
+deactivate_actions (GtkWidget* widget, gpointer data)
+{
+  PhoshNotificationContent *self = PHOSH_NOTIFICATION_CONTENT (data);
+
+  g_return_if_fail (GTK_IS_BUTTON (widget));
+  g_return_if_fail (PHOSH_IS_NOTIFICATION_CONTENT (self));
+
+  gtk_widget_set_sensitive (GTK_WIDGET (widget), !self->disable_actions);
+}
+
+
+static void
+pressed (PhoshNotificationContent *self,
+         int                       n_press,
+         double                    x,
+         double                    y,
+         GtkGesture               *gesture)
+{
+  GdkEventSequence *sequence =
+    gtk_gesture_single_get_current_sequence (GTK_GESTURE_SINGLE (gesture));
+
+  if (n_press != 1) {
+    gtk_gesture_set_sequence_state (gesture, sequence, GTK_EVENT_SEQUENCE_DENIED);
+
+    return;
+  }
+
+  gtk_widget_translate_coordinates (self->box,
+                                    gtk_widget_get_toplevel (GTK_WIDGET (self)),
+                                    x, y,
+                                    &self->start_x, &self->start_y);
+
+
+  self->disable_actions = TRUE;
+  gtk_container_foreach (GTK_CONTAINER (self->box_actions), deactivate_actions, self);
+}
+
+
+static void
+header_pressed (PhoshNotificationContent *self,
+                int                       n_press,
+                double                    x,
+                double                    y)
+{
+  pressed (self, n_press, x, y, self->header_click_gesture);
+}
+
+
+static void
+header_released (PhoshNotificationContent *self,
+                 int                       n_press,
+                 double                    x,
+                 double                    y,
+                 GtkGesture               *gesture)
+{
+  self->start_x = -1;
+  self->start_y = -1;
+  self->disable_actions = FALSE;
+
+  gtk_container_foreach (GTK_CONTAINER (self->box_actions), deactivate_actions, self);
+}
+
+
+static gboolean
+motion_notify (PhoshNotificationContent *self,
+               GdkEventMotion           *event)
+{
+  if (self->start_x >= 0 && self->start_y >= 0) {
+    int current_x, current_y;
+    double dx, dy;
+
+    gtk_widget_translate_coordinates (GTK_WIDGET (self->box),
+                                      gtk_widget_get_toplevel (GTK_WIDGET (self)),
+                                      event->x, event->y,
+                                      &current_x, &current_y);
+
+    dx = current_x - self->start_x;
+    dy = current_y - self->start_y;
+
+    if (sqrt (dx * dx + dy * dy) > DRAG_THRESHOLD_DISTANCE) {
+      gtk_gesture_set_state (self->header_click_gesture, GTK_EVENT_SEQUENCE_DENIED);
+      self->disable_actions = TRUE;
+    } else {
+      self->disable_actions = FALSE;
+    }
+
+    gtk_container_foreach (GTK_CONTAINER (self->box_actions),
+                           deactivate_actions,
+                           self);
+  }
+
+  return GDK_EVENT_PROPAGATE;
+}
+
+
+static void
+removed (PhoshNotificationContent *self)
+{
+  gtk_revealer_set_reveal_child (GTK_REVEALER (self->revealer), FALSE);
+}
+
+
+static gboolean
+on_child_revealed_changed (PhoshNotificationContent *self,
+                           GParamSpec               *pspec,
+                           GtkRevealer              *revealer)
+{
+  if (gtk_revealer_get_child_revealed (revealer))
+    return TRUE;
+
+  phosh_notification_close (self->notification, PHOSH_NOTIFICATION_REASON_CLOSED);
+
+  return FALSE;
+}
+
 
 static void
 phosh_notification_content_set_notification (PhoshNotificationContent *self,
@@ -381,10 +510,19 @@ phosh_notification_content_class_init (PhoshNotificationContentClass *klass)
                                                "/mobi/phosh/ui/notification-content.ui");
 
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, msg_body);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, hide_bin);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, revealer);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, box);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_summary);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, lbl_body);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, img_image);
   gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, box_actions);
+  gtk_widget_class_bind_template_child (widget_class, PhoshNotificationContent, header_click_gesture);
+
+  gtk_widget_class_bind_template_callback (widget_class, removed);
+  gtk_widget_class_bind_template_callback (widget_class, motion_notify);
+  gtk_widget_class_bind_template_callback (widget_class, header_pressed);
+  gtk_widget_class_bind_template_callback (widget_class, header_released);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-notification-content");
 }
@@ -417,6 +555,10 @@ phosh_notification_content_init (PhoshNotificationContent *self)
   g_autoptr (GActionMap) map = NULL;
 
   self->show_body = TRUE;
+  self->start_x = -1;
+  self->start_y = -1;
+
+  g_type_ensure (PHOSH_TYPE_SWIPE_AWAY_BIN);
 
   map = G_ACTION_MAP (g_simple_action_group_new ());
   g_action_map_add_action_entries (map,
@@ -429,6 +571,8 @@ phosh_notification_content_init (PhoshNotificationContent *self)
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
+  g_signal_connect_swapped (self->revealer, "notify::child-revealed",
+                            G_CALLBACK (on_child_revealed_changed), self);
 
   g_object_bind_property (self,
                           "show-body",
@@ -470,4 +614,20 @@ phosh_notification_content_get_notification (PhoshNotificationContent *self)
   g_return_val_if_fail (PHOSH_IS_NOTIFICATION_CONTENT (self), NULL);
 
   return self->notification;
+}
+
+/**
+ * phosh_notification_content_get_swipe_away_bin:
+ * @self: The notification content
+ *
+ * Get the swipe away bin
+ *
+ * Returns:(transfer none): The swipe away bin
+ */
+PhoshSwipeAwayBin *
+phosh_notification_content_get_swipe_away_bin (PhoshNotificationContent *self)
+{
+  g_return_val_if_fail (PHOSH_IS_NOTIFICATION_CONTENT (self), NULL);
+
+  return self->hide_bin;
 }
