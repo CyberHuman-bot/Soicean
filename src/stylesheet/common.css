@@ -2,7 +2,7 @@
  * Top panel and bar
  */
 phosh-top-panel {
-  font-size: 15px;
+  font-size: 13px;
   background: none;
   color: @phosh_fg_color;
 }
@@ -24,24 +24,20 @@ phosh-top-panel-bg {
 }
 
 #top-bar {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 
 .phosh-wwan-indicator,
 phosh-top-panel .indicators {
-  font-size: 13px;
   font-weight: 800;
   font-feature-settings: "tnum";
+  padding-top: 1px;
 }
 
 .phosh-topbar-clock {
   font-weight: bold;
   font-feature-settings: "tnum";
-}
-
-phosh-top-panel .phosh-topbar-clock {
-  font-size: 16px;
 }
 
 /* When moved to the left because of a cutout */
@@ -52,10 +48,6 @@ phosh-top-panel .phosh-topbar-clock.left {
 /* When moved to the right because of a cutout */
 phosh-top-panel .phosh-topbar-clock.right {
   padding-left: 6px;
-}
-
-phosh-top-panel .phosh-topbar-date {
-  font-size: 14px;
 }
 
 .phosh-clock-box {
