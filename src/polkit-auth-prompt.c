@@ -276,7 +276,7 @@ on_auth_session_request (PhoshPolkitAuthPrompt *self,
 
   gtk_label_set_text (GTK_LABEL (self->lbl_password), request);
   gtk_entry_set_visibility (GTK_ENTRY (self->entry_password), echo_on);
-  gtk_entry_set_text (GTK_ENTRY (self->entry_password), "");
+  gtk_editable_set_text (GTK_EDITABLE (self->entry_password), "");
   gtk_widget_grab_focus (self->entry_password);
 }
 
@@ -396,6 +396,8 @@ phosh_polkit_auth_prompt_dispose (GObject *obj)
   g_clear_object (&self->identity);
   g_clear_object (&self->session);
 
+  gtk_widget_dispose_template (GTK_WIDGET (obj), PHOSH_TYPE_POLKIT_AUTH_PROMPT);
+
   G_OBJECT_CLASS (phosh_polkit_auth_prompt_parent_class)->dispose (obj);
 }
 
@@ -422,7 +424,7 @@ phosh_polkit_auth_prompt_constructed (GObject *object)
 
   G_OBJECT_CLASS (phosh_polkit_auth_prompt_parent_class)->constructed (object);
 
-  self->password_buffer = gcr_secure_entry_buffer_new ();
+  self->password_buffer = gtk_password_entry_buffer_new ();
   gtk_entry_set_buffer (GTK_ENTRY (self->entry_password),
                         GTK_ENTRY_BUFFER (self->password_buffer));
 

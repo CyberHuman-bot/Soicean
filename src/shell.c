@@ -21,7 +21,6 @@
 #include <glib-unix.h>
 #include <glib/gi18n.h>
 #include <gtk/gtk.h>
-#include <gdk/gdkwayland.h>
 
 #include "phosh-config.h"
 #include "ambient.h"
@@ -642,6 +641,17 @@ on_toplevel_added (PhoshShell *self, PhoshToplevel *unused, PhoshToplevelManager
 
 
 static void
+on_notification_banner_destroy (PhoshShell *self)
+{
+  PhoshShellPrivate *priv;
+
+  priv = phosh_shell_get_instance_private (self);
+
+  priv->notification_banner = NULL;
+}
+
+
+static void
 on_new_notification (PhoshShell         *self,
                      PhoshNotification  *notification,
                      PhoshNotifyManager *manager)
@@ -660,11 +670,10 @@ on_new_notification (PhoshShell         *self,
       phosh_top_panel_get_state (PHOSH_TOP_PANEL (priv->top_panel)) == PHOSH_TOP_PANEL_STATE_FOLDED &&
       !priv->locked) {
     priv->notification_banner = phosh_notification_banner_new (notification);
-    g_signal_connect (priv->notification_banner,
-                      "destroy",
-                      G_CALLBACK (gtk_widget_destroyed),
-                      &priv->notification_banner);
-
+    g_signal_connect_swapped (priv->notification_banner,
+                              "destroy",
+                              G_CALLBACK (on_notification_banner_destroy),
+                              self);
     gtk_widget_set_visible (GTK_WIDGET (priv->notification_banner), TRUE);
   }
 }
@@ -1057,7 +1066,7 @@ phosh_shell_constructed (GObject *object)
     g_error ("Need at least one monitor");
   }
 
-  gtk_icon_theme_add_resource_path (gtk_icon_theme_get_default (),
+  gtk_icon_theme_add_resource_path (gtk_icon_theme_get_for_display (gdk_display_get_default ()),
                                     "/mobi/phosh/icons");
 
   priv->calls_manager = phosh_calls_manager_new ();
@@ -1070,7 +1079,7 @@ phosh_shell_constructed (GObject *object)
 
   priv->idle_manager = phosh_idle_manager_get_default();
 
-  priv->faders = g_ptr_array_new_with_free_func ((GDestroyNotify) (gtk_widget_destroy));
+  priv->faders = g_ptr_array_new_with_free_func ((GDestroyNotify) (gtk_window_destroy));
 
   phosh_system_prompter_register ();
   priv->polkit_auth_agent = phosh_polkit_auth_agent_new ();

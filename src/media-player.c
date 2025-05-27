@@ -22,8 +22,6 @@
 
 #include <glib/gi18n.h>
 
-#include <handy.h>
-
 #define ART_PIXEL_SIZE 48
 #define SEEK_SECOND 1000000
 #define SEEK_BACK (-10 * SEEK_SECOND)
@@ -653,6 +651,8 @@ phosh_media_player_dispose (GObject *object)
 
   g_clear_object (&self->manager);
   g_clear_object (&self->player);
+
+  gtk_widget_dispose_template (GTK_WIDGET (object), PHOSH_TYPE_MEDIA_PLAYER);
 
   G_OBJECT_CLASS (phosh_media_player_parent_class)->dispose (object);
 }

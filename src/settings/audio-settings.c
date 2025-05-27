@@ -43,7 +43,7 @@ enum {
 static GParamSpec *props[PROP_LAST_PROP];
 
 struct _PhoshAudioSettings {
-  GtkBin             parent;
+  GtkWidget          parent;
 
   GvcMixerControl   *mixer_control;
 
@@ -64,7 +64,7 @@ struct _PhoshAudioSettings {
   PhoshAudioDevices *audio_input_devices;
   PhoshAudioDevices *audio_output_devices;
 };
-G_DEFINE_TYPE (PhoshAudioSettings, phosh_audio_settings, GTK_TYPE_BIN)
+G_DEFINE_TYPE (PhoshAudioSettings, phosh_audio_settings, GTK_TYPE_WIDGET)
 
 
 static void
@@ -298,6 +298,8 @@ phosh_audio_settings_dispose (GObject *object)
   g_clear_object (&self->audio_output_devices);
   g_clear_object (&self->audio_input_devices);
 
+  gtk_widget_dispose_template (GTK_WIDGET (object), PHOSH_TYPE_AUDIO_SETTINGS);
+
   G_OBJECT_CLASS (phosh_audio_settings_parent_class)->dispose (object);
 }
 
@@ -351,6 +353,8 @@ phosh_audio_settings_class_init (PhoshAudioSettingsClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, on_audio_output_device_row_activated);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-audio-settings");
+
+  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 }
 
 

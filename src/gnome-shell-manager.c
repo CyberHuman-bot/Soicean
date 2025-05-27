@@ -145,7 +145,7 @@ on_osd_timeout (PhoshGnomeShellManager *self)
     g_debug ("Closing osd");
     self->osd_timeoutid = 0;
     if (self->osd)
-      gtk_widget_destroy (GTK_WIDGET (self->osd));
+      gtk_window_destroy (GTK_WINDOW (self->osd));
   }
   self->osd_continue = FALSE;
   return ret;

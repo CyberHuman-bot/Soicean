@@ -16,8 +16,6 @@
 #include "util.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
-#include <gdk/gdkwayland.h>
-
 /**
  * PhoshToplevelManager:
  *

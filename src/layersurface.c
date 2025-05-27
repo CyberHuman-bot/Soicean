@@ -13,7 +13,8 @@
 #include "phosh-wayland.h"
 #include "phoc-layer-shell-effects-unstable-v1-client-protocol.h"
 
-#include <gdk/gdkwayland.h>
+#include <gdk/wayland/gdkwayland.h>
+#include <gtk4-layer-shell.h>
 
 /**
  * PhoshLayerSurface:
@@ -81,11 +82,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (PhoshLayerSurface, phosh_layer_surface, GTK_TYPE_WIN
 
 
 static void
-layer_surface_configure (void                         *data,
-                         struct zwlr_layer_surface_v1 *surface,
-                         uint32_t                      serial,
-                         uint32_t                      width,
-                         uint32_t                      height)
+layer_surface_configure (uint32_t width, uint32_t height, void *data)
 {
   PhoshLayerSurface *self = data;
   PhoshLayerSurfacePrivate *priv;
@@ -93,8 +90,6 @@ layer_surface_configure (void                         *data,
 
   g_return_if_fail (PHOSH_IS_LAYER_SURFACE (self));
   priv = phosh_layer_surface_get_instance_private (self);
-  gtk_window_resize (GTK_WINDOW (self), width, height);
-  zwlr_layer_surface_v1_ack_configure (surface, serial);
 
   if (priv->configured_height != height) {
     priv->configured_height = height;
@@ -112,30 +107,6 @@ layer_surface_configure (void                         *data,
   if (changed)
     g_signal_emit (self, signals[CONFIGURED], 0);
 }
-
-
-static void
-layer_surface_closed (void                         *data,
-                      struct zwlr_layer_surface_v1 *surface)
-{
-  PhoshLayerSurface *self = PHOSH_LAYER_SURFACE (data);
-  PhoshLayerSurfacePrivate *priv;
-
-  g_return_if_fail (PHOSH_IS_LAYER_SURFACE (self));
-  priv = phosh_layer_surface_get_instance_private (self);
-
-  g_return_if_fail (priv->layer_surface == surface);
-  g_debug ("Destroying layer surface '%s' (%p)", priv->namespace, self);
-  zwlr_layer_surface_v1_destroy (priv->layer_surface);
-  priv->layer_surface = NULL;
-  gtk_widget_destroy (GTK_WIDGET (self));
-}
-
-
-static struct zwlr_layer_surface_v1_listener layer_surface_listener = {
-  .configure = layer_surface_configure,
-  .closed = layer_surface_closed,
-};
 
 
 static void
@@ -334,14 +305,8 @@ static void
 phosh_layer_surface_realize (GtkWidget *widget)
 {
   PhoshLayerSurface *self = PHOSH_LAYER_SURFACE (widget);
-  PhoshLayerSurfacePrivate *priv = phosh_layer_surface_get_instance_private (self);
-  GdkWindow *gdk_window;
 
   GTK_WIDGET_CLASS (phosh_layer_surface_parent_class)->realize (widget);
-
-  gdk_window = gtk_widget_get_window (GTK_WIDGET (self));
-  gdk_wayland_window_set_use_custom_surface (gdk_window);
-  priv->wl_surface = gdk_wayland_window_get_wl_surface (gdk_window);
 
   gtk_window_set_decorated (GTK_WINDOW (self), FALSE);
 }
@@ -354,35 +319,49 @@ phosh_layer_surface_map (GtkWidget *widget)
   PhoshLayerSurfacePrivate *priv = phosh_layer_surface_get_instance_private (self);
   PhoshWayland *wl = phosh_wayland_get_default ();
   struct zphoc_layer_shell_effects_v1 *layer_shell_effects;
+  GtkLayerShellLayer layer;
 
   GTK_WIDGET_CLASS (phosh_layer_surface_parent_class)->map (widget);
 
   if (!priv->wl_surface) {
-    GdkWindow *gdk_window;
-
-    gdk_window = gtk_widget_get_window (GTK_WIDGET (self));
-    gdk_wayland_window_set_use_custom_surface (gdk_window);
-    priv->wl_surface = gdk_wayland_window_get_wl_surface (gdk_window);
+    GdkSurface *surface = gtk_native_get_surface (GTK_NATIVE (self));
+    priv->wl_surface = gdk_wayland_surface_get_wl_surface (surface);
   }
   g_debug ("Mapped '%s' (%p)", priv->namespace, self);
 
-  priv->layer_surface = zwlr_layer_shell_v1_get_layer_surface (priv->layer_shell,
-                                                               priv->wl_surface,
-                                                               priv->wl_output,
-                                                               priv->layer,
-                                                               priv->namespace);
-  zwlr_layer_surface_v1_set_exclusive_zone (priv->layer_surface, priv->exclusive_zone);
-  zwlr_layer_surface_v1_set_size (priv->layer_surface, priv->width, priv->height);
-  zwlr_layer_surface_v1_set_anchor (priv->layer_surface, priv->anchor);
-  zwlr_layer_surface_v1_set_margin (priv->layer_surface,
-                                    priv->margin_top,
-                                    priv->margin_right,
-                                    priv->margin_bottom,
-                                    priv->margin_left);
-  zwlr_layer_surface_v1_set_keyboard_interactivity (priv->layer_surface, priv->kbd_interactivity);
-  zwlr_layer_surface_v1_add_listener (priv->layer_surface,
-                                      &layer_surface_listener,
-                                      self);
+  priv->layer_surface = gtk_layer_get_zwlr_layer_surface_v1 (GTK_WINDOW (self));
+  switch (priv->layer) {
+  case ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY:
+    layer = GTK_LAYER_SHELL_LAYER_OVERLAY;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_TOP:
+    layer = GTK_LAYER_SHELL_LAYER_TOP;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND:
+    layer = GTK_LAYER_SHELL_LAYER_BACKGROUND;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM:
+    layer = GTK_LAYER_SHELL_LAYER_BOTTOM;
+    break;
+  default:
+    g_assert_not_reached ();
+  }
+  gtk_layer_set_layer (GTK_WINDOW (self), layer);
+  gtk_layer_set_exclusive_zone (GTK_WINDOW (self), priv->exclusive_zone);
+  gtk_window_set_default_size (GTK_WINDOW (self), priv->width, priv->height);
+  if (priv->anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP)
+    gtk_layer_set_anchor (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+  if (priv->anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT)
+    gtk_layer_set_anchor (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+  if (priv->anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM)
+    gtk_layer_set_anchor (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+  if (priv->anchor & ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT)
+    gtk_layer_set_anchor (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_TOP, priv->margin_top);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_RIGHT, priv->margin_right);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_BOTTOM, priv->margin_bottom);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_LEFT, priv->margin_left);
+  gtk_layer_set_keyboard_mode (GTK_WINDOW (self), priv->kbd_interactivity ? GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE : GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
   wl_surface_commit (priv->wl_surface);
 
   /* Process all pending events, otherwise we end up sending ack configure
@@ -631,6 +610,9 @@ phosh_layer_surface_init (PhoshLayerSurface *self)
   PhoshLayerSurfacePrivate *priv = phosh_layer_surface_get_instance_private (self);
 
   priv->alpha = 1.0;
+
+  gtk_layer_init_for_window (GTK_WINDOW (self), layer_surface_configure, self);
+  gtk_layer_set_namespace (GTK_WINDOW (self), priv->namespace);
 }
 
 
@@ -710,9 +692,7 @@ phosh_layer_surface_set_size (PhoshLayerSurface *self, int width, int height)
   if (height != -1)
     priv->height = height;
 
-  if (gtk_widget_get_mapped (GTK_WIDGET (self))) {
-    zwlr_layer_surface_v1_set_size (priv->layer_surface, priv->width, priv->height);
-  }
+  gtk_window_set_default_size (GTK_WINDOW (self), priv->width, priv->height);
 
   if (priv->height != old_height)
     g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_LAYER_SURFACE_PROP_LAYER_HEIGHT]);
@@ -754,8 +734,10 @@ phosh_layer_surface_set_margins (PhoshLayerSurface *self, int top, int right, in
   priv->margin_right = right;
   priv->margin_bottom = bottom;
 
-  if (priv->layer_surface)
-    zwlr_layer_surface_v1_set_margin (priv->layer_surface, top, right, bottom, left);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_TOP, top);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_RIGHT, right);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_BOTTOM, bottom);
+  gtk_layer_set_margin (GTK_WINDOW (self), GTK_LAYER_SHELL_EDGE_LEFT, left);
 
   if (old_top != top)
     g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_LAYER_SURFACE_PROP_MARGIN_TOP]);
@@ -791,8 +773,7 @@ phosh_layer_surface_set_exclusive_zone (PhoshLayerSurface *self, int zone)
 
   priv->exclusive_zone = zone;
 
-  if (priv->layer_surface)
-    zwlr_layer_surface_v1_set_exclusive_zone (priv->layer_surface, zone);
+  gtk_layer_set_exclusive_zone (GTK_WINDOW (self), zone);
 
   g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_LAYER_SURFACE_PROP_EXCLUSIVE_ZONE]);
 }
@@ -809,6 +790,7 @@ void
 phosh_layer_surface_set_kbd_interactivity (PhoshLayerSurface *self, gboolean interactivity)
 {
   PhoshLayerSurfacePrivate *priv;
+  GtkLayerShellKeyboardMode mode = GTK_LAYER_SHELL_KEYBOARD_MODE_NONE;
 
   g_return_if_fail (PHOSH_IS_LAYER_SURFACE (self));
   priv = phosh_layer_surface_get_instance_private (self);
@@ -818,8 +800,10 @@ phosh_layer_surface_set_kbd_interactivity (PhoshLayerSurface *self, gboolean int
 
   priv->kbd_interactivity = interactivity;
 
-  if (priv->layer_surface)
-    zwlr_layer_surface_v1_set_keyboard_interactivity (priv->layer_surface, interactivity);
+  if (interactivity)
+    mode = GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE;
+
+  gtk_layer_set_keyboard_mode (GTK_WINDOW (self), mode);
 
   g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_LAYER_SURFACE_PROP_KBD_INTERACTIVITY]);
 }
@@ -854,6 +838,7 @@ void
 phosh_layer_surface_set_layer (PhoshLayerSurface *self, guint32 layer)
 {
   PhoshLayerSurfacePrivate *priv;
+  GtkLayerShellLayer shell_layer;
 
   g_return_if_fail (PHOSH_IS_LAYER_SURFACE (self));
   priv = phosh_layer_surface_get_instance_private (self);
@@ -863,8 +848,24 @@ phosh_layer_surface_set_layer (PhoshLayerSurface *self, guint32 layer)
 
   priv->layer = layer;
 
-  if (priv->layer_surface)
-    zwlr_layer_surface_v1_set_layer (priv->layer_surface, layer);
+  switch (layer) {
+  case ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY:
+    shell_layer = GTK_LAYER_SHELL_LAYER_OVERLAY;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_TOP:
+    shell_layer = GTK_LAYER_SHELL_LAYER_TOP;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND:
+    shell_layer = GTK_LAYER_SHELL_LAYER_BACKGROUND;
+    break;
+  case ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM:
+    shell_layer = GTK_LAYER_SHELL_LAYER_BOTTOM;
+    break;
+  default:
+    g_assert_not_reached ();
+  }
+
+  gtk_layer_set_layer (GTK_WINDOW (self), shell_layer);
 
   g_object_notify_by_pspec (G_OBJECT (self), props[PHOSH_LAYER_SURFACE_PROP_LAYER]);
 }

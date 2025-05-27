@@ -22,9 +22,8 @@
 #include "toplevel-thumbnail.h"
 #include "util.h"
 
+#include <adwaita.h>
 #include <gio/gdesktopappinfo.h>
-
-#include <handy.h>
 
 #define OVERVIEW_ICON_SIZE 64
 
@@ -110,15 +109,15 @@ static PhoshActivity *
 find_activity_by_toplevel (PhoshOverview        *self,
                            PhoshToplevel        *needle)
 {
-  g_autoptr(GList) children;
+  guint len;
   PhoshActivity *activity = NULL;
   PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
 
-  children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
-  for (GList *l = children; l; l = l->next) {
+  len = adw_carousel_get_n_pages (ADW_CAROUSEL (priv->carousel_running_activities));
+  for (guint i = 0; i < len; i++) {
     PhoshToplevel *toplevel;
 
-    activity = PHOSH_ACTIVITY (l->data);
+    activity = PHOSH_ACTIVITY (adw_carousel_get_nth_page (ADW_CAROUSEL (priv->carousel_running_activities), i));
     toplevel = get_toplevel_from_activity (activity);
     if (toplevel == needle)
       break;
@@ -133,7 +132,7 @@ static void
 scroll_to_activity (PhoshOverview *self, PhoshActivity *activity)
 {
   PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
-  hdy_carousel_scroll_to (HDY_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (activity));
+  adw_carousel_scroll_to (ADW_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (activity), TRUE);
   gtk_widget_grab_focus (GTK_WIDGET (activity));
 }
 
@@ -209,7 +208,7 @@ on_toplevel_closed (PhoshToplevel *toplevel, PhoshOverview *overview)
 
   activity = find_activity_by_toplevel (overview, toplevel);
   g_return_if_fail (PHOSH_IS_ACTIVITY (activity));
-  gtk_widget_destroy (GTK_WIDGET (activity));
+  g_object_unref (G_OBJECT (activity));
 
   if (priv->activity == activity)
     priv->activity = NULL;
@@ -275,7 +274,7 @@ on_activity_has_focus_changed (PhoshOverview *self, GParamSpec *pspec, PhoshActi
   priv = phosh_overview_get_instance_private (self);
 
   if (gtk_widget_has_focus (GTK_WIDGET (activity)))
-    hdy_carousel_scroll_to (HDY_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (activity));
+    adw_carousel_scroll_to (ADW_CAROUSEL (priv->carousel_running_activities), GTK_WIDGET (activity), TRUE);
 }
 
 
@@ -285,21 +284,19 @@ get_last_app_id_pos (PhoshOverview *self, const char *app_id)
   PhoshOverviewPrivate *priv;
   g_autoptr (GList) children = NULL;
   int pos;
+  guint len;
 
   if (!app_id)
     return 0;
 
   priv = phosh_overview_get_instance_private (self);
 
-  children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
-  pos = g_list_length (children);
-  for (GList *l = g_list_last (children); l; l = l->prev) {
-    PhoshActivity *a = PHOSH_ACTIVITY (l->data);
+  len = adw_carousel_get_n_pages (ADW_CAROUSEL (priv->carousel_running_activities));
+  for (pos = len - 1; pos >= 0; pos--) {
+    PhoshActivity *a = PHOSH_ACTIVITY (adw_carousel_get_nth_page (ADW_CAROUSEL (priv->carousel_running_activities), pos));
 
     if (g_strcmp0 (phosh_activity_get_app_id (a), app_id) == 0)
       break;
-
-    pos--;
   }
 
   return pos;
@@ -343,9 +340,9 @@ add_activity (PhoshOverview *self, PhoshToplevel *toplevel)
 
   pos = get_last_app_id_pos (self, parent_app_id);
   if (pos)
-    hdy_carousel_insert (HDY_CAROUSEL (priv->carousel_running_activities), activity, pos);
+    adw_carousel_insert (ADW_CAROUSEL (priv->carousel_running_activities), activity, pos);
   else
-    gtk_container_add (GTK_CONTAINER (priv->carousel_running_activities), activity);
+    adw_carousel_append (ADW_CAROUSEL (priv->carousel_running_activities), activity);
   gtk_widget_set_visible (activity, TRUE);
 
   g_object_connect (activity,
@@ -446,24 +443,25 @@ num_toplevels_cb (PhoshOverview        *self,
 
 static void
 phosh_overview_size_allocate (GtkWidget     *widget,
-                              GtkAllocation *alloc)
+                              int width, int height, int baseline)
 {
   PhoshOverview *self = PHOSH_OVERVIEW (widget);
   PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
-  g_autoptr (GList) children = NULL;
-  int width, height;
+  guint len;
+  int win_width, win_height;
 
-  phosh_shell_get_usable_area (phosh_shell_get_default (), NULL, NULL, &width, &height);
-  children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
+  phosh_shell_get_usable_area (phosh_shell_get_default (), NULL, NULL, &win_width, &win_height);
+  len = adw_carousel_get_n_pages (ADW_CAROUSEL (priv->carousel_running_activities));
 
-  for (GList *l = children; l; l = l->next) {
-    g_object_set (l->data,
-                  "win-width", width,
-                  "win-height", height,
+  for (guint i = 0; i < len; i++) {
+    GtkWidget *a = adw_carousel_get_nth_page (ADW_CAROUSEL (priv->carousel_running_activities), i);
+    g_object_set (a,
+                  "win-width", win_width,
+                  "win-height", win_height,
                   NULL);
   }
 
-  GTK_WIDGET_CLASS (phosh_overview_parent_class)->size_allocate (widget, alloc);
+  GTK_WIDGET_CLASS (phosh_overview_parent_class)->size_allocate (widget, width, height, baseline);
 }
 
 
@@ -481,13 +479,12 @@ app_launched_cb (PhoshOverview *self,
 static void
 page_changed_cb (PhoshOverview *self,
                  guint          index,
-                 HdyCarousel   *carousel)
+                 AdwCarousel   *carousel)
 {
   PhoshActivity *activity;
   PhoshToplevel *toplevel;
-  g_autoptr (GList) list = NULL;
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
-  g_return_if_fail (HDY_IS_CAROUSEL (carousel));
+  g_return_if_fail (ADW_IS_CAROUSEL (carousel));
 
   /* Carousel is empty */
   if (((int)index < 0))
@@ -501,13 +498,21 @@ page_changed_cb (PhoshOverview *self,
   if (!(phosh_shell_get_state (phosh_shell_get_default ()) & PHOSH_STATE_OVERVIEW))
     return;
 
-  list = gtk_container_get_children (GTK_CONTAINER (carousel));
-  activity = PHOSH_ACTIVITY (g_list_nth_data (list, index));
+  activity = PHOSH_ACTIVITY (adw_carousel_get_nth_page (carousel, index));
   toplevel = get_toplevel_from_activity (activity);
   phosh_toplevel_activate (toplevel, phosh_wayland_get_wl_seat (phosh_wayland_get_default ()));
 
   if (!gtk_widget_has_focus (GTK_WIDGET (activity)))
     gtk_widget_grab_focus (GTK_WIDGET (activity));
+}
+
+
+static void
+phosh_overview_dispose (GObject *object)
+{
+  gtk_widget_dispose_template (GTK_WIDGET (object), PHOSH_TYPE_OVERVIEW);
+
+  G_OBJECT_CLASS (phosh_overview_parent_class)->dispose (object);
 }
 
 
@@ -553,6 +558,7 @@ phosh_overview_class_init (PhoshOverviewClass *klass)
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
   object_class->constructed = phosh_overview_constructed;
+  object_class->dispose = phosh_overview_dispose;
   object_class->get_property = phosh_overview_get_property;
   widget_class->size_allocate = phosh_overview_size_allocate;
 

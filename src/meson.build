@@ -3,7 +3,6 @@ subdir('monitor')
 subdir('notifications')
 subdir('wwan')
 subdir('settings')
-subdir('gtk-list-models')
 
 phosh_enums_header_subdir = 'phosh'
 
@@ -442,6 +441,7 @@ gnome_bluetooth_custom_dep = gnome_bluetooth_dep.partial_dependency(
 )
 
 phosh_deps = [
+  gtk4_layer_shell_dep,
   appstream_dep,
   libsoup_dep,
   fribidi_dep,
@@ -451,18 +451,18 @@ phosh_deps = [
   glib_dep,
   gmodule_dep,
   gmobile_dep,
+  gnome_bg_dep,
   gnome_bluetooth_custom_dep,
   gnome_bluetooth_headers_dep,
   gnome_desktop_dep,
   gobject_dep,
   gsettings_desktop_schemas_dep,
   gtk_dep,
-  gtk_wayland_dep,
+  libadwaita_dep,
   libcall_ui_dep,
   gudev_dep,
   libfeedback_dep,
   libgvc_dep,
-  libhandy_dep,
   libnm_dep,
   libpolkit_agent_dep,
   libsystemd_dep,
@@ -483,7 +483,6 @@ phosh_lib_inc = [root_inc,
                  phosh_wwan_inc,
                  proto_inc,
                  dbus_inc,
-                 phosh_gtk_list_models_inc,
   ]
 
 # A static library used by tests and tools
@@ -493,7 +492,6 @@ phosh_tool_lib = static_library('phosh-tool',
     phosh_tool_headers,
     phosh_generated_headers,
     phosh_generated_sources,
-    phosh_gtk_list_models_sources,
   ],
   include_directories: phosh_lib_inc,
   dependencies: phosh_deps,
@@ -602,8 +600,8 @@ if enable_introspection or bindings_lib
           symbol_prefix : 'phosh',
       identifier_prefix : 'Phosh',
               link_with : phosh_lib,
-               includes : ['Gcr-3', 'Gio-2.0', 'Gtk-3.0', 'GnomeDesktop-3.0',
-                           'Handy-1', 'NM-1.0', 'GnomeBluetooth-3.0'],
+              includes  : ['Gcr-3', 'Gio-2.0', 'Gtk-4.0', 'GnomeDesktop-4.0',
+                           'Adw-1', 'NM-1.0', 'GnomeBluetooth-3.0'],
              extra_args : phosh_gir_extra_args,
            dependencies : phosh_static_lib_dep,
          fatal_warnings : true,

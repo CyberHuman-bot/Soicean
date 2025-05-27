@@ -61,17 +61,15 @@ static void
 set_style (PhoshSplash *self, gboolean prefer_dark)
 {
   PhoshSplashPrivate *priv = phosh_splash_get_instance_private (self);
-  GtkStyleContext    *context;
 
   priv->prefer_dark = prefer_dark;
 
-  context = gtk_widget_get_style_context (GTK_WIDGET (self));
   if (prefer_dark) {
-    gtk_style_context_add_class (context, "dark");
-    gtk_style_context_remove_class (context, "light");
+    gtk_widget_add_css_class (GTK_WIDGET (self), "dark");
+    gtk_widget_remove_css_class (GTK_WIDGET (self), "light");
   } else {
-    gtk_style_context_add_class (context, "light");
-    gtk_style_context_remove_class (context, "dark");
+    gtk_widget_add_css_class (GTK_WIDGET (self), "light");
+    gtk_widget_remove_css_class (GTK_WIDGET (self), "dark");
   }
 }
 
@@ -131,6 +129,8 @@ phosh_splash_dispose (GObject *obj)
   g_clear_pointer (&priv->fadeout, phosh_animation_unref);
   g_clear_object (&priv->info);
 
+  gtk_widget_dispose_template (GTK_WIDGET (obj), PHOSH_TYPE_SPLASH);
+
   G_OBJECT_CLASS (phosh_splash_parent_class)->dispose (obj);
 }
 
@@ -164,13 +164,17 @@ phosh_splash_constructed (GObject *object)
 
 
 static gboolean
-phosh_splash_key_press_event (GtkWidget *self, GdkEventKey *event)
+phosh_splash_key_press_event (GtkWidget             *self,
+                              guint                  keyval,
+                              guint                  keycode,
+                              GdkModifierType        state,
+                              GtkEventControllerKey *controller)
 {
   gboolean handled = FALSE;
 
   g_return_val_if_fail (PHOSH_IS_SPLASH (self), FALSE);
 
-  switch (event->keyval) {
+  switch (keyval) {
   case GDK_KEY_Escape:
     g_signal_emit (self, signals[CLOSED], 0);
     handled = TRUE;
@@ -194,10 +198,9 @@ phosh_splash_show (GtkWidget *widget)
   icon = g_app_info_get_icon (priv->info);
   if (G_UNLIKELY (icon == NULL)) {
     gtk_image_set_from_icon_name (GTK_IMAGE (priv->img_app),
-                                  PHOSH_APP_UNKNOWN_ICON,
-                                  -1);
+                                  PHOSH_APP_UNKNOWN_ICON);
   } else {
-    gtk_image_set_from_gicon (GTK_IMAGE (priv->img_app), icon, -1);
+    gtk_image_set_from_gicon (GTK_IMAGE (priv->img_app), icon);
   }
 
   GTK_WIDGET_CLASS (phosh_splash_parent_class)->show (widget);
@@ -215,7 +218,6 @@ phosh_splash_class_init (PhoshSplashClass *klass)
   object_class->constructed = phosh_splash_constructed;
   object_class->dispose = phosh_splash_dispose;
   widget_class->show = phosh_splash_show;
-  widget_class->key_press_event = phosh_splash_key_press_event;
 
   /**
    * PhoshSplash:app:
@@ -257,6 +259,8 @@ phosh_splash_class_init (PhoshSplashClass *klass)
   gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, img_app);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshSplash, box);
 
+  gtk_widget_class_bind_template_callback (widget_class, phosh_splash_key_press_event);
+
   gtk_widget_class_set_css_name (widget_class, "phosh-splash");
 }
 
@@ -292,7 +296,7 @@ fadeout_done_cb (PhoshSplash *self)
 
   g_clear_pointer (&priv->fadeout, phosh_animation_unref);
 
-  gtk_widget_destroy (GTK_WIDGET (self));
+  gtk_window_destroy (GTK_WINDOW (self));
 }
 
 

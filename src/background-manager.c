@@ -20,10 +20,9 @@
 #include "util.h"
 
 #define GNOME_DESKTOP_USE_UNSTABLE_API
-#include <libgnome-desktop/gnome-bg.h>
-#include <libgnome-desktop/gnome-bg-slide-show.h>
+#include <gnome-bg/gnome-bg.h>
+#include <gnome-bg/gnome-bg-slide-show.h>
 
-#include <gdk/gdkwayland.h>
 #include <gio/gio.h>
 
 #include <math.h>
@@ -483,7 +482,7 @@ phosh_background_manager_init (PhoshBackgroundManager *self)
   self->backgrounds = g_hash_table_new_full (g_direct_hash,
                                              g_direct_equal,
                                              g_object_unref,
-                                             (GDestroyNotify)gtk_widget_destroy);
+                                             (GDestroyNotify)gtk_window_destroy);
 }
 
 PhoshBackgroundManager *

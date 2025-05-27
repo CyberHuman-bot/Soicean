@@ -22,8 +22,6 @@
 
 #include "dbus/gsd-color-dbus.h"
 
-#include <gdk/gdkwayland.h>
-
 #define GSD_COLOR_BUS_NAME "org.gnome.SettingsDaemon.Color"
 #define GSD_COLOR_OBJECT_PATH "/org/gnome/SettingsDaemon/Color"
 

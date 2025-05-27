@@ -1,0 +1,6 @@
+[wrap-git]
+url=https://github.com/wmww/gtk4-layer-shell.git
+depth=1
+revision=main
+
+diff_files=gtk4-layer-shell/0001-tree-Add-configure-callback-and-remove-default-size.patch
