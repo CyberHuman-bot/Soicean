@@ -277,6 +277,23 @@
               <class name="phosh-lockscreen-unlocker"/>
             </style>
             <child>
+              <object class="GtkLabel" id="lbl_message">
+                <property name="visible">1</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <property name="justify">center</property>
+                <property name="wrap">1</property>
+                <property name="wrap-mode">word-char</property>
+                <property name="max-width-chars">35</property>
+                <property name="ellipsize">middle</property>
+                <property name="lines">2</property>
+                <attributes>
+                  <attribute name="font-desc" value="12"/>
+                  <attribute name="foreground" value="gray"/>
+                </attributes>
+              </object>
+            </child>
+            <child>
               <object class="GtkLabel" id="lbl_unlock_status">
                 <property name="visible">1</property>
                 <property name="label" translatable="yes">Enter Passcode</property>
