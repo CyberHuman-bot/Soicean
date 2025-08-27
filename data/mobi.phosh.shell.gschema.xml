@@ -147,6 +147,14 @@
         or password by simply swiping up.
       </description>
     </key>
+
+    <key name="custom-message" type="s">
+      <default>""</default>
+      <summary>Message for lockscreen</summary>
+      <description>
+        A custom message for the lockscreen, displayed when the keypad is visible.
+      </description>
+    </key>
   </schema>
 
   <enum id='mobi.phosh.shell.NotificationUrgency'>
