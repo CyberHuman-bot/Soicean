@@ -42,6 +42,7 @@ struct _PhoshWayland {
 
   struct ext_idle_notifier_v1             *ext_idle_notifier_v1;
   struct phosh_private                    *phosh_private;
+  struct phoc_toplevel_addons             *toplevel_addons;
   uint32_t                                 phosh_private_version;
   struct zwp_virtual_keyboard_manager_v1  *zwp_virtual_keyboard_manager_v1;
   struct wl_display                       *display;
@@ -144,6 +145,11 @@ registry_handle_global (void               *data,
                         name,
                         &zwp_virtual_keyboard_manager_v1_interface,
                         1);
+  } else if (!strcmp (interface, phoc_toplevel_addons_interface.name)) {
+    self->toplevel_addons = wl_registry_bind (registry,
+                                              name,
+                                              &phoc_toplevel_addons_interface,
+                                              1);
   } else if (!strcmp (interface, ext_idle_notifier_v1_interface.name)) {
     self->ext_idle_notifier_v1 = wl_registry_bind (registry,
                                                    name,
@@ -310,6 +316,7 @@ phosh_wayland_dispose (GObject *object)
 {
   PhoshWayland *self = PHOSH_WAYLAND (object);
 
+  g_clear_pointer (&self->toplevel_addons, phoc_toplevel_addons_destroy);
   g_clear_pointer (&self->ext_idle_notifier_v1, ext_idle_notifier_v1_destroy);
   g_clear_pointer (&self->layer_shell, &zwlr_layer_shell_v1_destroy);
   g_clear_pointer (&self->phosh_private, phosh_private_destroy);
@@ -432,6 +439,15 @@ phosh_wayland_get_xdg_wm_base (PhoshWayland *self)
   g_return_val_if_fail (PHOSH_IS_WAYLAND (self), NULL);
 
   return self->xdg_wm_base;
+}
+
+
+struct phoc_toplevel_addons  *
+phosh_wayland_get_phoc_toplevel_addons (PhoshWayland *self)
+{
+  g_return_val_if_fail (PHOSH_IS_WAYLAND (self), NULL);
+
+  return self->toplevel_addons;
 }
 
 
