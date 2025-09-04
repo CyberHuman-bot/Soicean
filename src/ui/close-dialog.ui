@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<interface>
+  <requires lib="gtk+" version="3.24"/>
+  <template class="PhoshCloseDialog" parent="PhoshSystemModalDialog">
+    <signal name="dialog-canceled" handler="on_wait_clicked"/>
+    <child type="phosh-dialog-content">
+      <object class="GtkBox">
+        <property name="visible">1</property>
+        <property name="spacing">12</property>
+        <property name="orientation">vertical</property>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">1</property>
+            <property name="halign">center</property>
+            <property name="wrap">1</property>
+            <property name="label" translatable="1">You may choose to wait a short while for it to continue or force the app to quit entirely.</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child type="phosh-dialog-button">
+      <object class="GtkButton" id="btn_cancel">
+        <property name="label" translatable="yes">Wait</property>
+        <property name="visible">1</property>
+        <property name="valign">center</property>
+        <property name="has-default">1</property>
+        <property name="can-default">1</property>
+        <property name="has-focus">1</property>
+        <property name="can-focus">1</property>
+        <signal name="clicked" handler="on_wait_clicked" swapped="yes"/>
+      </object>
+    </child>
+    <child type="phosh-dialog-button">
+      <object class="GtkButton" id="btn_confirm">
+        <property name="label" translatable="yes">Force Quit</property>
+        <property name="visible">1</property>
+        <property name="valign">center</property>
+        <property name="can-focus">1</property>
+        <signal name="clicked" handler="on_quit_clicked" swapped="yes"/>
+      </object>
+    </child>
+    <style>
+      <class name="phosh-close-dialog"/>
+    </style>
+  </template>
+</interface>

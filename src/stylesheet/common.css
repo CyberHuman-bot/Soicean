@@ -686,6 +686,10 @@ phosh-gtk-mount-prompt .phosh-system-modal-dialog-content > image {
   -gtk-icon-style: symbolic;
 }
 
+.phosh-close-dialog {
+  background-color: alpha(@phosh_bg_color, 0.4);
+}
+
 /*
  * Notifications
  */
