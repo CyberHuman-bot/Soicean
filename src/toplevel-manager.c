@@ -9,6 +9,7 @@
 
 #define G_LOG_DOMAIN "phosh-toplevel-manager"
 
+#include "close-dialog.h"
 #include "toplevel-manager.h"
 #include "toplevel.h"
 #include "phosh-wayland.h"
@@ -44,6 +45,7 @@ struct _PhoshToplevelManager {
   GObject parent;
   GPtrArray *toplevels;         /* (element-type: PhoshToplevel) */
   GPtrArray *toplevels_pending; /* (element-type: PhoshToplevel) */
+  struct phoc_toplevel_addons *toplevel_addons;
 };
 
 G_DEFINE_TYPE (PhoshToplevelManager, phosh_toplevel_manager, G_TYPE_OBJECT);
@@ -65,6 +67,92 @@ phosh_toplevel_get_property (GObject    *object,
     break;
   }
 }
+
+
+static void
+on_quit (PhoshToplevelManager *self, PhoshCloseDialog *dialog)
+{
+  PhoshToplevel *toplevel = phosh_close_dialog_get_toplevel (dialog);
+  phoc_toplevel_addons_force_close (self->toplevel_addons, phosh_toplevel_get_handle (toplevel));
+  phosh_system_modal_dialog_close (PHOSH_SYSTEM_MODAL_DIALOG (dialog));
+}
+
+
+static void
+on_wait (PhoshToplevelManager *self, PhoshCloseDialog *dialog)
+{
+  phosh_system_modal_dialog_close (PHOSH_SYSTEM_MODAL_DIALOG (dialog));
+}
+
+
+static void
+on_unresponsive (PhoshToplevelManager *self, PhoshToplevel *toplevel)
+{
+  GtkWidget *dialog;
+
+  g_message ("Toplevel %s is unresponsive", phosh_toplevel_get_title (toplevel));
+
+  if (!phosh_toplevel_is_activated (toplevel)) {
+      g_debug ("Not showing close-dialog as toplevel is not activated");
+      return;
+  }
+
+  dialog = phosh_close_dialog_new (toplevel);
+  g_signal_connect_swapped (dialog, "quit", G_CALLBACK (on_quit), self);
+  g_signal_connect_swapped (dialog, "wait", G_CALLBACK (on_wait), self);
+  gtk_widget_set_visible (dialog, TRUE);
+}
+
+
+static void
+handle_state (void                                   *data,
+              struct phoc_toplevel_addons            *phoc_toplevel_addons,
+              struct zwlr_foreign_toplevel_handle_v1 *toplevel_handle,
+              struct wl_array                        *state)
+{
+  PhoshToplevelManager *self = data;
+  PhoshToplevel *toplevel = NULL;
+  uint32_t *val;
+  gboolean unresponsive = FALSE;
+
+  for (int i = 0; i < self->toplevels_pending->len; i++) {
+    PhoshToplevel *t = g_ptr_array_index (self->toplevels_pending, i);
+    if (phosh_toplevel_get_handle (t) == toplevel_handle) {
+      toplevel = t;
+      break;
+    }
+  }
+
+  for (int i = 0; i < self->toplevels->len; i++) {
+    PhoshToplevel *t = g_ptr_array_index (self->toplevels, i);
+    if (phosh_toplevel_get_handle (t) == toplevel_handle) {
+      toplevel = t;
+      break;
+    }
+  }
+
+  g_assert_nonnull (toplevel);
+
+  wl_array_for_each (val, state) {
+    switch (*val) {
+    case PHOC_TOPLEVEL_ADDONS_STATE_UNRESPONSIVE:
+      unresponsive = TRUE;
+      break;
+    default:
+      g_warning ("Unknown state of toplevel: %d", *val);
+    }
+  }
+
+  if (unresponsive) {
+    on_unresponsive (self, toplevel);
+  }
+}
+
+
+static const struct phoc_toplevel_addons_listener phoc_toplevel_addons_listener = {
+  handle_state
+};
+
 
 static void
 on_toplevel_closed (PhoshToplevelManager *self, PhoshToplevel *toplevel)
@@ -216,6 +304,7 @@ static void
 phosh_toplevel_manager_init (PhoshToplevelManager *self)
 {
   struct zwlr_foreign_toplevel_manager_v1 *toplevel_manager;
+  struct phoc_toplevel_addons *toplevel_addons;
 
   toplevel_manager =
     phosh_wayland_get_zwlr_foreign_toplevel_manager_v1 (phosh_wayland_get_default ());
@@ -230,6 +319,16 @@ phosh_toplevel_manager_init (PhoshToplevelManager *self)
 
   zwlr_foreign_toplevel_manager_v1_add_listener (toplevel_manager,
                                                  &zwlr_foreign_toplevel_manager_listener, self);
+
+  toplevel_addons = phosh_wayland_get_phoc_toplevel_addons (phosh_wayland_get_default ());
+  if (!toplevel_addons) {
+    g_message ("Missing phoc_toplevel_addons protocol extension, some features may not work");
+    return;
+  }
+
+  phoc_toplevel_addons_add_listener (toplevel_addons,
+                                     &phoc_toplevel_addons_listener, self);
+  self->toplevel_addons = toplevel_addons;
 }
 
 
