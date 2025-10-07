@@ -36,6 +36,14 @@ struct _PhoshStatusIconClass {
   void        (*_phosh_reserved9) (void);
 };
 
+/**
+ * PhoshStatusIconFlags:
+ * @PHOSH_STATUS_ICON_FLAGS_NONE: No flags.
+ */
+typedef enum {
+  PHOSH_STATUS_ICON_FLAGS_NONE = 0,
+} PhoshStatusIconFlags;
+
 GtkWidget * phosh_status_icon_new (void);
 void phosh_status_icon_set_icon_size (PhoshStatusIcon *self, GtkIconSize size) G_GNUC_DEPRECATED_FOR (phosh_status_icon_set_pixel_size);
 GtkIconSize phosh_status_icon_get_icon_size (PhoshStatusIcon *self) G_GNUC_DEPRECATED_FOR (phosh_status_icon_get_pixel_size);

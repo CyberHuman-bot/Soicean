@@ -53,7 +53,7 @@ phosh_resources = gnome.compile_resources(
   c_name: 'phosh',
 )
 
-libphosh_enum_headers = files('lockscreen.h')
+libphosh_enum_headers = files('lockscreen.h', 'status-icon.h')
 
 phosh_enum_headers = files(
   'animation.h',
