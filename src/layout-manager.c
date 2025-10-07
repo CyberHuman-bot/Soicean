@@ -13,7 +13,7 @@
 #include "layout-manager.h"
 #include "monitor/monitor.h"
 #include "shell-priv.h"
-#include "top-panel.h"
+#include "top-panel-priv.h"
 
 #include <gmobile.h>
 #include <gio/gio.h>

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2018-2022 Purism SPC
  *               2023-2024 The Phosh Developers
+ *               2025 Phosh.mobi e.V.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
@@ -25,6 +26,7 @@
 #include "status-icons-box.h"
 #include "top-panel.h"
 #include "top-panel-bg.h"
+#include "top-panel-priv.h"
 #include "arrow.h"
 #include "util.h"
 #include "wall-clock.h"

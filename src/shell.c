@@ -91,7 +91,7 @@
 #include "style-manager.h"
 #include "suspend-manager.h"
 #include "system-prompter.h"
-#include "top-panel.h"
+#include "top-panel-priv.h"
 #include "top-panel-bg.h"
 #include "torch-manager.h"
 #include "torch-info.h"

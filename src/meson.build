@@ -68,7 +68,7 @@ phosh_enum_headers = files(
   'phosh-wayland.h',
   'rotation-manager.h',
   'shell-priv.h',
-  'top-panel.h',
+  'top-panel-priv.h',
 ) + [
   libphosh_enum_headers,
   schema_enum_headers,
