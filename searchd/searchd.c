@@ -17,6 +17,7 @@
 
 #include "phosh-searchd.h"
 #include "searchd.h"
+#include "searchd-priv.h"
 #include "search-provider.h"
 
 #include <glib-unix.h>
@@ -65,6 +66,32 @@ struct _PhoshSearchApplicationPrivate {
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshSearchApplication, phosh_search_application, G_TYPE_APPLICATION)
+
+
+/* Returns newly allocated GStrv (NULL-terminated)
+ * containing the "id" strings extracted from the variant.
+ */
+GStrv
+extract_result_ids (GVariant *results_variant)
+{
+  g_autoptr (GStrvBuilder) builder = g_strv_builder_new ();
+  GVariant *element;
+  GVariantIter iter;
+
+  if (!results_variant)
+    return NULL;
+
+  g_variant_iter_init (&iter, results_variant);
+  while (g_variant_iter_next (&iter, "@a{sv}", &element)) {
+    const char *id;
+    if (g_variant_lookup (element, "id", "&s", &id))
+      g_strv_builder_add (builder, id);
+
+    g_variant_unref (element);
+  }
+
+  return g_strv_builder_end (builder);
+}
 
 
 static void
@@ -405,32 +432,6 @@ got_results (GObject *source, GAsyncResult *res, gpointer user_data)
 
   g_object_unref (data->self);
   g_free (data);
-}
-
-
-/* Returns newly allocated GStrv (NULL-terminated) containing the "id" strings
- * extracted from the variant.
- */
-static GStrv
-extract_result_ids (GVariant *results_variant)
-{
-  g_autoptr (GStrvBuilder) builder = g_strv_builder_new ();
-  GVariant *element;
-  GVariantIter iter;
-
-  if (!results_variant)
-    return NULL;
-
-  g_variant_iter_init (&iter, results_variant);
-  while (g_variant_iter_next (&iter, "@a{sv}", &element)) {
-    const char *id;
-    if (g_variant_lookup (element, "id", "&s", &id))
-      g_strv_builder_add (builder, id);
-
-    g_variant_unref (element);
-  }
-
-  return g_strv_builder_end (builder);
 }
 
 

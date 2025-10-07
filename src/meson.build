@@ -6,6 +6,8 @@ subdir('search')
 subdir('settings')
 subdir('gtk-list-models')
 
+searchd_includes = include_directories('../searchd')
+
 phosh_enums_header_subdir = 'phosh'
 
 install_headers(schema_enum_headers, subdir: phosh_enums_header_subdir)

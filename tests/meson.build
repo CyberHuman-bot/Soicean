@@ -138,7 +138,7 @@ tests_unit = [
   'wall-clock',
 ]
 
-tests_searchd = ['search-result-meta', 'search-source', 'search-provider']
+tests_searchd = ['search-result-meta', 'search-source', 'search-provider', 'searchd']
 
 tests_phoc = [
   'app-auth-prompt',
