@@ -20,9 +20,11 @@
 #include "layersurface-priv.h"
 #include "layout-manager.h"
 #include "plugin-loader.h"
+#include "revealer.h"
 #include "shell-priv.h"
 #include "session-manager.h"
 #include "settings.h"
+#include "status-icon.h"
 #include "status-icons-box.h"
 #include "top-panel.h"
 #include "top-panel-bg.h"
@@ -93,6 +95,9 @@ typedef struct _PhoshTopPanel {
   GtkWidget *lbl_clock;      /* top-bar clock */
   GtkWidget *lbl_lang;
   PhoshStatusIconsBox *status_icons_box;
+
+  guint64 status_icon_id;
+  GHashTable *table;
 
   GSettings           *custom_status_icons_settings;
   PhoshPluginLoader   *custom_status_icons_loader;
@@ -739,6 +744,11 @@ phosh_top_panel_dispose (GObject *object)
 {
   PhoshTopPanel *self = PHOSH_TOP_PANEL (object);
 
+  if (self->table != NULL) {
+    g_hash_table_unref (self->table);
+    self->table = NULL;
+  }
+
   g_clear_object (&self->custom_status_icons_settings);
   g_clear_object (&self->custom_status_icons_loader);
 
@@ -1035,6 +1045,9 @@ phosh_top_panel_init (PhoshTopPanel *self)
                            G_CONNECT_SWAPPED);
   on_layout_changed (self, layout_manager);
 
+  self->table = g_hash_table_new (NULL, NULL);
+  self->status_icon_id = 1;
+
   self->custom_status_icons_settings = g_settings_new (CUSTOM_STATUS_ICONS_SCHEMA);
   self->custom_status_icons_loader = phosh_plugin_loader_new ((GStrv) plugin_dirs,
                                                               PHOSH_EXTENSION_POINT_STATUS_ICON_WIDGET);
@@ -1139,4 +1152,66 @@ phosh_top_panel_set_bar_transparent (PhoshTopPanel *self, gboolean transparent)
   g_return_if_fail (PHOSH_IS_TOP_PANEL (self));
 
   phosh_util_toggle_style_class (GTK_WIDGET (self->top_bar_bin), "p-solid", !transparent);
+}
+
+
+/**
+ * phosh_top_panel_add_status_icon:
+ * @self: The top-panel.
+ * @child: The status-icon.
+ * @flags: The flags regarding addition.
+ *
+ * Adds the status-icon to the status-icons box in the top-panel.
+ *
+ * Returns: The ID of added status-icon or 0 on error.
+ */
+guint64
+phosh_top_panel_add_status_icon (PhoshTopPanel *self, GtkWidget *child, PhoshStatusIconFlags flags)
+{
+  GtkWidget *icon;
+
+  g_return_val_if_fail (PHOSH_IS_TOP_PANEL (self), 0);
+
+  if (PHOSH_IS_REVEALER (child))
+    icon = phosh_revealer_get_child (PHOSH_REVEALER (child));
+  else
+    icon = child;
+
+  g_return_val_if_fail (child != NULL && (icon == NULL || PHOSH_IS_STATUS_ICON (icon)), 0);
+
+  g_debug ("Adding status-icon %p at ID %ld with flags %d", child, self->status_icon_id, flags);
+
+  g_hash_table_insert (self->table, (gpointer) self->status_icon_id, child);
+  phosh_status_icons_box_append (self->status_icons_box, child);
+  return self->status_icon_id++;
+}
+
+
+/**
+ * phosh_top_panel_remove_status_icon_by_id:
+ * @self: The top-panel.
+ * @child_id: The ID of status-icon provided while adding.
+ *
+ * Remove the status-icon added earlier through [method@TopPanel.add_status_icon].
+ *
+ * Returns: `TRUE` if the child was removed else `FALSE`
+ */
+gboolean
+phosh_top_panel_remove_status_icon_by_id (PhoshTopPanel *self, guint64 child_id)
+{
+  GtkWidget *child;
+
+  g_return_val_if_fail (PHOSH_IS_TOP_PANEL (self), FALSE);
+
+  g_debug ("Removing status-icon at ID %ld", child_id);
+
+  child = g_hash_table_lookup (self->table, (gpointer) child_id);
+  if (!child) {
+    g_debug ("Child for ID %ld is not found", child_id);
+    return FALSE;
+  }
+
+  phosh_status_icons_box_remove (self->status_icons_box, child);
+  g_hash_table_remove (self->table, (gpointer) child_id);
+  return TRUE;
 }
