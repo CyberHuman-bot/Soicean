@@ -300,6 +300,7 @@ libphosh_headers = files(
   'shell.h',
   'status-icon.h',
   'status-page.h',
+  'top-panel.h',
   'wall-clock.h',
 )
 

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024 The Phosh Developers
+ *               2025 Phosh.mobi e.V.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
@@ -27,6 +28,7 @@ G_BEGIN_DECLS
 #include "shell.h"
 #include "status-icon.h"
 #include "status-page.h"
+#include "top-panel.h"
 #include "wall-clock.h"
 
 G_END_DECLS

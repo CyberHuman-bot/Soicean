@@ -2722,4 +2722,21 @@ phosh_shell_show_osd (PhoshShell *self,
   }
 }
 
+/**
+ * phosh_shell_get_top_panel:
+ * @self: The shell singleton.
+ *
+ * Gets the top panel of Phosh.
+ *
+ * Returns: (transfer none): The top panel.
+ */
+PhoshTopPanel *
+phosh_shell_get_top_panel (PhoshShell *self)
+{
+  PhoshShellPrivate *priv = phosh_shell_get_instance_private (self);
+
+  g_return_val_if_fail (PHOSH_IS_SHELL (self), NULL);
+
+  return PHOSH_TOP_PANEL (priv->top_panel);
+}
 /* }}} */
