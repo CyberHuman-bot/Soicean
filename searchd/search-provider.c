@@ -599,13 +599,15 @@ phosh_search_provider_get_initial (PhoshSearchProvider *self,
                                    gpointer             callback_data)
 {
   PhoshSearchProviderPrivate *priv = phosh_search_provider_get_instance_private (self);
+  /* safe empty array */
+  static const char *empty_terms[] = { NULL };
   GTask *task;
 
   task = g_task_new (self, priv->cancellable, callback, callback_data);
   g_task_set_source_tag (task, phosh_search_provider_get_initial);
 
   phosh_dbus_search_provider2_call_get_initial_result_set (PHOSH_DBUS_SEARCH_PROVIDER2 (priv->proxy),
-                                                           terms,
+                                                           terms ? terms : empty_terms,
                                                            priv->cancellable,
                                                            got_results,
                                                            task);
