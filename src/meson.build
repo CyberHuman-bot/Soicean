@@ -601,7 +601,7 @@ if enable_introspection or bindings_lib
     phosh_tool_sources,
     libphosh_generated_dbus_headers,
     libphosh_generated_dbus_sources,
-    libphosh_enums[1],
+    libphosh_enums[0],
   ]
 
   phosh_gir_extra_args = ['--quiet']
