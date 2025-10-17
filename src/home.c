@@ -10,6 +10,7 @@
 #define G_LOG_DOMAIN "phosh-home"
 
 #include "phosh-config.h"
+#include "drag-surface-priv.h"
 #include "layersurface-priv.h"
 #include "overview.h"
 #include "home.h"

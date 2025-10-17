@@ -58,7 +58,7 @@ libphosh_enum_headers = files('lockscreen.h')
 phosh_enum_headers = files(
   'animation.h',
   'app-grid-button.h',
-  'drag-surface.h',
+  'drag-surface-priv.h',
   'gnome-shell-manager.h',
   'home.h',
   'mode-manager.h',

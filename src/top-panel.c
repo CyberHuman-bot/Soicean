@@ -15,6 +15,7 @@
 
 #include "phosh-config.h"
 
+#include "drag-surface-priv.h"
 #include "layersurface-priv.h"
 #include "layout-manager.h"
 #include "plugin-loader.h"
