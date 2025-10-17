@@ -291,6 +291,7 @@ phosh_tool_sources = files(
 # Only API that is considered public to libphosh consumers should be added here.
 # This list *must* be kept in sync with libphosh.h
 libphosh_headers = files(
+  'drag-surface.h',
   'layersurface.h',
   'lockscreen-manager.h',
   'lockscreen.h',

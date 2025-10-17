@@ -96,6 +96,9 @@
    phosh_status_page_set_header;
    phosh_status_page_set_title;
 
+   # Used by top-panel
+   phosh_drag_surface_get_type;
+
    # The plugins use our gtk-list-models:
    gtk_filter_list_model_*;
    gtk_sort_list_model_*;
