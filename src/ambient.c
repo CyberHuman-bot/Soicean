@@ -26,7 +26,8 @@
 #define KEY_AUTOMATIC_HC        "automatic-high-contrast"
 #define KEY_AUTOMATIC_HC_THRESHOLD  "automatic-high-contrast-threshold"
 
-#define NUM_VALUES              3
+#define NUM_VALUES              5
+#define TIME_WEIGHT_MIN         0.5
 
 /**
  * PhoshAmbient:
@@ -145,12 +146,21 @@ switch_theme (PhoshAmbient *self, gboolean use_hc)
 }
 
 
+static float
+get_time_weight (float time)
+{
+  /* linear map between [0, 1] and [TIME_WEIGHT_MIN, 1] */
+  return TIME_WEIGHT_MIN * (1.0 - time) + time;
+}
+
+
 static gboolean
 on_ambient_light_level_sample (gpointer data)
 {
   PhoshAmbient *self = PHOSH_AMBIENT (data);
   double level, threshold;
   double avg = 0.0;
+  float total_weight = 0.0;
   gboolean use_hc;
 
   level = phosh_dbus_sensor_proxy_get_light_level (PHOSH_DBUS_SENSOR_PROXY (self->sensor_proxy_manager));
@@ -159,10 +169,14 @@ on_ambient_light_level_sample (gpointer data)
   if (self->values->len < NUM_VALUES)
     return G_SOURCE_CONTINUE;
 
-  for (int i = 0; i < self->values->len; i++)
-    avg += g_array_index (self->values, double, i);
+  for (int i = 0; i < self->values->len; i++) {
+    float weight = get_time_weight (1.0 * i / (NUM_VALUES - 1));
 
-  avg /= self->values->len;
+    avg += g_array_index (self->values, double, i) * weight;
+    total_weight += weight;
+  }
+
+  avg /= total_weight;
   threshold = g_settings_get_uint (self->phosh_settings, KEY_AUTOMATIC_HC_THRESHOLD);
   use_hc = avg > threshold;
 
@@ -444,7 +458,7 @@ phosh_ambient_init (PhoshAmbient *self)
 
   self->cancel = g_cancellable_new ();
 
-  self->values = g_array_new (FALSE, FALSE, sizeof(double));
+  self->values = g_array_sized_new (FALSE, FALSE, sizeof(double), NUM_VALUES);
 
   self->interface_settings = g_settings_new (INTERFACE_SETTINGS);
   self->phosh_settings = g_settings_new (PHOSH_SETTINGS);
