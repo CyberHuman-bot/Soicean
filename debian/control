@@ -33,6 +33,7 @@ Build-Depends:
  libpulse-dev,
  libupower-glib-dev,
  libwayland-dev,
+ libwireplumber-0.5-dev,
  libxml2-utils,
  meson,
  python3-docutils <!nodoc>,
