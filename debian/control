@@ -29,6 +29,7 @@ Build-Depends:
  libmm-glib-dev (>= 1.24.0),
  libnm-dev,
  libpam0g-dev,
+ libpipewire-0.3-dev (>= 1.4.9),
  libpolkit-agent-1-dev,
  libpulse-dev,
  libupower-glib-dev,
