@@ -55,14 +55,14 @@ enum {
 static GParamSpec *props[LAST_PROP];
 
 
-typedef struct
-{
+typedef struct {
   /* Running activities */
-  GtkWidget *carousel_running_activities;
-  GtkWidget *app_grid;
+  GtkWidget     *carousel_running_activities;
+  GHashTable    *activity_last_active;
+  GtkWidget     *app_grid;
   PhoshActivity *activity;
 
-  int       has_activities;
+  int has_activities;
 } PhoshOverviewPrivate;
 
 
@@ -215,18 +215,62 @@ on_toplevel_closed (PhoshToplevel *toplevel, PhoshOverview *overview)
     priv->activity = NULL;
 }
 
+static gint
+compare_activity_last_active (gconstpointer a, gconstpointer b, gpointer user_data)
+{
+  PhoshOverview *self = PHOSH_OVERVIEW (user_data);
+  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
+
+  PhoshActivity *activity_a = PHOSH_ACTIVITY (GTK_WIDGET (a));
+  guint64 *timestamp_a = g_hash_table_lookup (priv->activity_last_active, activity_a);
+
+  PhoshActivity *activity_b = PHOSH_ACTIVITY (GTK_WIDGET (b));
+  guint64 *timestamp_b = g_hash_table_lookup (priv->activity_last_active, activity_b);
+
+  if (*timestamp_a < *timestamp_b)
+    return -1;
+  else if (*timestamp_a > *timestamp_b)
+    return 1;
+  else
+    return 0;
+}
+
+static void
+reorder_activity_carousel (PhoshOverview *self)
+{
+  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
+  GList *children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
+  int pos = 0;
+
+  children = g_list_sort_with_data (children, compare_activity_last_active, self);
+
+  for (GList *l = children; l != NULL; l = l->next, pos++)
+    hdy_carousel_reorder (HDY_CAROUSEL (priv->carousel_running_activities),
+                          GTK_WIDGET (l->data),
+                          pos);
+
+  g_list_free (children);
+}
 
 static void
 on_toplevel_activated_changed (PhoshToplevel *toplevel, GParamSpec *pspec, PhoshOverview *overview)
 {
   PhoshActivity *activity;
   PhoshOverviewPrivate *priv;
+  guint64 *timestamp;
   g_return_if_fail (PHOSH_IS_OVERVIEW (overview));
   g_return_if_fail (PHOSH_IS_TOPLEVEL (toplevel));
   priv = phosh_overview_get_instance_private (overview);
 
   if (phosh_toplevel_is_activated (toplevel)) {
     activity = find_activity_by_toplevel (overview, toplevel);
+
+    timestamp = g_new (guint64, 1);
+    *timestamp = g_get_monotonic_time ();
+    g_hash_table_replace (priv->activity_last_active, activity, timestamp);
+
+    reorder_activity_carousel (overview);
+
     priv->activity = activity;
     scroll_to_activity (overview, activity);
   }
@@ -317,6 +361,7 @@ add_activity (PhoshOverview *self, PhoshToplevel *toplevel)
   PhoshToplevelManager *m = phosh_shell_get_toplevel_manager (phosh_shell_get_default ());
   PhoshToplevel *parent = NULL;
   gint pos;
+  guint64 *timestamp;
 
   g_return_if_fail (PHOSH_IS_OVERVIEW (self));
   priv = phosh_overview_get_instance_private (self);
@@ -348,6 +393,10 @@ add_activity (PhoshOverview *self, PhoshToplevel *toplevel)
     gtk_container_add (GTK_CONTAINER (priv->carousel_running_activities), activity);
   gtk_widget_set_visible (activity, TRUE);
 
+  timestamp = g_new (guint64, 1);
+  *timestamp = g_get_monotonic_time ();
+  g_hash_table_replace (priv->activity_last_active, activity, timestamp);
+
   g_object_connect (activity,
                     "swapped-signal::clicked", on_activity_clicked, self,
                     "swapped-signal::closed", on_activity_closed, self,
@@ -355,12 +404,14 @@ add_activity (PhoshOverview *self, PhoshToplevel *toplevel)
                     NULL);
 
   g_signal_connect_object (toplevel, "closed", G_CALLBACK (on_toplevel_closed), self, 0);
-  g_signal_connect_object (toplevel, "notify::activated", G_CALLBACK (on_toplevel_activated_changed), self, 0);
+  g_signal_connect_object (toplevel, "notify::activated",
+                           G_CALLBACK (on_toplevel_activated_changed), self, 0);
   g_object_bind_property (toplevel, "maximized", activity, "maximized", G_BINDING_DEFAULT);
   g_object_bind_property (toplevel, "fullscreen", activity, "fullscreen", G_BINDING_DEFAULT);
 
   g_signal_connect (activity, "resized", G_CALLBACK (on_activity_resized), toplevel);
-  g_signal_connect_swapped (activity, "notify::has-focus", G_CALLBACK (on_activity_has_focus_changed), self);
+  g_signal_connect_swapped (activity, "notify::has-focus",
+                            G_CALLBACK (on_activity_has_focus_changed), self);
 
   if (phosh_toplevel_is_activated (toplevel)) {
     scroll_to_activity (self, PHOSH_ACTIVITY (activity));
@@ -609,7 +660,11 @@ phosh_overview_class_init (PhoshOverviewClass *klass)
 static void
 phosh_overview_init (PhoshOverview *self)
 {
+  PhoshOverviewPrivate *priv;
   gtk_widget_init_template (GTK_WIDGET (self));
+
+  priv = phosh_overview_get_instance_private (self);
+  priv->activity_last_active = g_hash_table_new_full (g_direct_hash, g_direct_equal, NULL, g_free);
 }
 
 
