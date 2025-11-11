@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<protocol name="phoc_toplevel_addons">
+  <copyright>
+    Copyright © 2025 The Phosh Developers
+
+    Permission to use, copy, modify, distribute, and sell this
+    software and its documentation for any purpose is hereby granted
+    without fee, provided that the above copyright notice appear in
+    all copies and that both that copyright notice and this permission
+    notice appear in supporting documentation, and that the name of
+    the copyright holders not be used in advertising or publicity
+    pertaining to distribution of the software without specific,
+    written prior permission.  The copyright holders make no
+    representations about the suitability of this software for any
+    purpose.  It is provided "as is" without express or implied
+    warranty.
+
+    THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
+    SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+    FITNESS, IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+    AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+    ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+    THIS SOFTWARE.
+  </copyright>
+  <interface name="phoc_toplevel_addons" version="1">
+    <description summary="Additional information about a toplevel from Phoc">
+      Phoc Toplevel Addons is a private protocol to provide additional information about a toplevel
+      from Phoc. This is either because we want to validate the protocol bits (e.g. for PID) or the
+      corresponding upstream protocols (like ext_foreign_toplevel_state_v1).
+    </description>
+    <request name="force_close">
+      <description summary="Force close the toplevel">
+        Force close the toplevel. This must be used as a last resort to close an unresponsive
+        toplevel.
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+    </request>
+    <enum name="state">
+      <description summary="States of a toplevel as per compositor">
+        The different states of a toplevel as deemed by compositor.
+      </description>
+      <entry name="unresponsive" value="0" summary="The toplevel is unresponsive"/>
+    </enum>
+    <event name="state" since="1">
+      <description summary="State of a toplevel"/>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="state" type="array"/>
+    </event>
+  </interface>
+</protocol>

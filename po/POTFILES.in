@@ -29,6 +29,7 @@ src/bt-device-row.c
 src/bt-info.c
 src/bt-status-page.c
 src/call-notification.c
+src/close-dialog.c
 src/connectivity-manager.c
 src/docked-info.c
 src/emergency-menu.c
@@ -83,6 +84,7 @@ src/ui/audio-settings.ui
 src/ui/brightness-settings.ui
 src/ui/bt-status-page.ui
 src/ui/cell-broadcast-prompt.ui
+src/ui/close-dialog.ui
 src/ui/emergency-menu.ui
 src/ui/emergency-contact-row.ui
 src/ui/end-session-dialog.ui

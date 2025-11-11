@@ -11,6 +11,7 @@
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "phoc-device-state-unstable-v1-client-protocol.h"
 #include "phoc-layer-shell-effects-unstable-v1-client-protocol.h"
+#include "phoc-toplevel-addons-client-protocol.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "wlr-gamma-control-unstable-v1-client-protocol.h"
@@ -62,6 +63,7 @@ gboolean                              phosh_wayland_has_wl_output  (PhoshWayland
 struct ext_idle_notifier_v1          *phosh_wayland_get_ext_idle_notifier_v1 (PhoshWayland *self);
 struct phosh_private                 *phosh_wayland_get_phosh_private (PhoshWayland *self);
 uint32_t                              phosh_wayland_get_phosh_private_version (PhoshWayland *self);
+struct phoc_toplevel_addons          *phosh_wayland_get_phoc_toplevel_addons (PhoshWayland *self);
 struct wl_seat                       *phosh_wayland_get_wl_seat (PhoshWayland *self);
 struct wl_shm                        *phosh_wayland_get_wl_shm (PhoshWayland *self);
 struct xdg_wm_base                   *phosh_wayland_get_xdg_wm_base (PhoshWayland *self);
