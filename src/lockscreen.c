@@ -411,8 +411,10 @@ key_press_event_cb (PhoshLockscreen *self, GdkEventKey *event, gpointer data)
   with_control = event->state & GDK_CONTROL_MASK;
 
   if (gtk_entry_im_context_filter_keypress (GTK_ENTRY (priv->entry_pin), event)) {
-    show_unlock_page (self);
-    handled = TRUE;
+    if (on_unlock_page) {
+      show_unlock_page (self);
+      handled = TRUE;
+    }
   } else {
     switch (event->keyval) {
     case GDK_KEY_space:

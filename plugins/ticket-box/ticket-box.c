@@ -10,11 +10,15 @@
 #include "ticket-box.h"
 #include "ticket-row.h"
 
+#include "gtkfilterlistmodel.h"
+
 #include <evince-document.h>
 #include <evince-view.h>
 
 #define TICKET_BOX_SCHEMA_ID "sm.puri.phosh.plugins.ticket-box"
 #define TICKET_BOX_FOLDER_KEY "folder"
+
+#define STR_IS_NULL_OR_EMPTY(x) ((x) == NULL || (x)[0] == '\0')
 
 /**
  * PhoshTicketBox
@@ -23,18 +27,22 @@
  * should add PNG and pass.
  */
 struct _PhoshTicketBox {
-  GtkBox        parent;
+  GtkBox              parent;
 
-  GFileMonitor *monitor;
-  GFile        *dir;
-  char         *ticket_box_path;
-  GCancellable *cancel;
+  GFileMonitor       *monitor;
+  GFile              *dir;
+  char               *ticket_box_path;
+  GCancellable       *cancel;
 
-  GListStore   *model;
-  GtkListBox   *lb_tickets;
-  GtkStack     *stack_tickets;
+  GListStore         *model;
+  GtkFilterListModel *filtered_model;
+  GtkListBox         *lb_tickets;
+  GtkStack           *stack_tickets;
 
-  EvView       *view;
+  char               *query;
+  GtkSearchEntry     *search_entry;
+
+  EvView             *view;
 };
 
 G_DEFINE_TYPE (PhoshTicketBox, phosh_ticket_box, GTK_TYPE_BOX);
@@ -88,13 +96,56 @@ phosh_ticket_box_finalize (GObject *object)
 
   g_cancellable_cancel (self->cancel);
   g_clear_object (&self->cancel);
-  g_clear_object (&self->model);
+  g_clear_object (&self->filtered_model);
+  g_clear_object (&self->search_entry);
 
   g_clear_object (&self->monitor);
   g_clear_object (&self->dir);
   g_clear_pointer (&self->ticket_box_path, g_free);
+  g_clear_pointer (&self->query, g_free);
 
   G_OBJECT_CLASS (phosh_ticket_box_parent_class)->finalize (object);
+}
+
+
+static gboolean
+filter_tickets_by_search (gpointer item, gpointer user_data)
+{
+  PhoshTicket *ticket = PHOSH_TICKET (item);
+  PhoshTicketBox *self = PHOSH_TICKET_BOX (user_data);
+
+  if (STR_IS_NULL_OR_EMPTY (self->query))
+    return TRUE;
+
+  if (g_strstr_len (phosh_ticket_get_display_name (ticket), -1, self->query) != NULL)
+    return TRUE;
+
+  return FALSE;
+}
+
+
+static void
+on_search_entry_changed (GtkSearchEntry *entry,
+                         PhoshTicketBox *self)
+{
+  const char *cur_query = gtk_entry_get_text (GTK_ENTRY (entry));
+
+  if (g_strcmp0 (self->query, cur_query) != 0) {
+    g_set_str (&self->query, cur_query);
+
+    gtk_filter_list_model_refilter (self->filtered_model);
+  }
+}
+
+
+static void
+on_search_entry_activated (GtkSearchEntry *entry,
+                           PhoshTicketBox *self)
+{
+  GtkListBoxRow *row = gtk_list_box_get_row_at_index (self->lb_tickets, 0);
+
+  if (row != NULL)
+    gtk_widget_activate (GTK_WIDGET (row));
 }
 
 
@@ -114,7 +165,10 @@ phosh_ticket_box_class_init (PhoshTicketBoxClass *klass)
   gtk_widget_class_bind_template_child (widget_class, PhoshTicketBox, lb_tickets);
   gtk_widget_class_bind_template_child (widget_class, PhoshTicketBox, stack_tickets);
   gtk_widget_class_bind_template_child (widget_class, PhoshTicketBox, view);
+  gtk_widget_class_bind_template_child (widget_class, PhoshTicketBox, search_entry);
   gtk_widget_class_bind_template_callback (widget_class, on_view_close_clicked);
+  gtk_widget_class_bind_template_callback (widget_class, on_search_entry_changed);
+  gtk_widget_class_bind_template_callback (widget_class, on_search_entry_activated);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-ticket-box");
 }
@@ -226,6 +280,10 @@ phosh_ticket_box_init (PhoshTicketBox *self)
   gtk_widget_init_template (GTK_WIDGET (self));
 
   self->model = g_list_store_new (PHOSH_TYPE_TICKET);
+  self->filtered_model = gtk_filter_list_model_new (G_LIST_MODEL (self->model),
+                                                    filter_tickets_by_search,
+                                                    self,
+                                                    NULL);
 
   css_provider = gtk_css_provider_new ();
   gtk_css_provider_load_from_resource (css_provider,
@@ -235,7 +293,7 @@ phosh_ticket_box_init (PhoshTicketBox *self)
                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
   gtk_list_box_bind_model (self->lb_tickets,
-                           G_LIST_MODEL (self->model),
+                           G_LIST_MODEL (self->filtered_model),
                            create_ticket_row,
                            NULL,
                            NULL);
