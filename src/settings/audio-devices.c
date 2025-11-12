@@ -44,6 +44,8 @@ struct _PhoshAudioDevices {
   gboolean         is_input;
   gboolean         has_devices;
   GvcMixerControl *mixer_control;
+
+  GHashTable      *volume_controls;
 };
 
 static void phosh_list_model_iface_init (GListModelInterface *iface);
@@ -161,8 +163,11 @@ on_device_added (PhoshAudioDevices *self, guint id)
 
     name = gvc_mixer_stream_get_name (stream);
     /* Don't add role loopbacks as switching to them is not useful */
-    if (g_str_has_prefix (name, "input.loopback.sink.role."))
+    if (g_str_has_prefix (name, "input.loopback.sink.role.")) {
+      g_debug ("Adding new volume control: %s", name);
+      g_hash_table_insert (self->volume_controls, g_strdup (name), g_object_ref (stream));
       return;
+    }
   }
 
   origin = gvc_mixer_ui_device_get_origin (device);
@@ -186,6 +191,8 @@ on_device_removed (PhoshAudioDevices *self, guint id)
   g_debug ("Removing audio device %d", id);
   for (int i = 0; i < g_list_model_get_n_items (G_LIST_MODEL (self->devices)); i++) {
     g_autoptr (PhoshAudioDevice) device = g_list_model_get_item (G_LIST_MODEL (self->devices), i);
+
+    /* TODO: remove mixer streams from volume_controls */
 
     if (id == phosh_audio_device_get_id (device)) {
       g_list_store_remove (self->devices, i);
@@ -321,6 +328,10 @@ static void
 phosh_audio_devices_init (PhoshAudioDevices *self)
 {
   self->devices = g_list_store_new (PHOSH_TYPE_AUDIO_DEVICE);
+  self->volume_controls = g_hash_table_new_full (g_str_hash,
+                                                 g_str_equal,
+                                                 g_free,
+                                                 g_object_unref);
 
   g_signal_connect_swapped (self->devices, "items-changed", G_CALLBACK (on_items_changed), self);
 }
@@ -340,4 +351,14 @@ phosh_audio_devices_new (gpointer mixer_control, gboolean is_input)
                        "mixer-control", mixer_control,
                        "is-input", is_input,
                        NULL);
+}
+
+
+GvcMixerStream *
+phosh_audio_devices_get_mixer (PhoshAudioDevices *self, const char *name)
+{
+  g_return_val_if_fail (PHOSH_IS_AUDIO_DEVICES (self), NULL);
+  g_return_val_if_fail (name, NULL);
+
+  return g_hash_table_lookup (self->volume_controls, name);
 }

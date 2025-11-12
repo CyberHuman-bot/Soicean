@@ -207,9 +207,11 @@ libsoup_dep = dependency('libsoup-3.0', version: '>= 3.6')
 libsystemd_dep = dependency('libsystemd', 'libelogind', version: '>= 241')
 mm_glib_dep = dependency('mm-glib', version: '>= 1.24')
 network_agent_dep = dependency('libsecret-1')
+pipewire_dep = dependency('libpipewire-0.3', version: '>= 1.4.9')
 upower_glib_dep = dependency('upower-glib', version: '>=1.90')
 wayland_client_dep = dependency('wayland-client', version: '>=1.14')
 wayland_protos_dep = dependency('wayland-protocols', version: '>=1.12')
+wireplumber_dep = dependency('wireplumber-0.5')
 
 code = '''
 #include <linux/rfkill.h>

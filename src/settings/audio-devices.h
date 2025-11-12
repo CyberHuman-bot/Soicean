@@ -18,5 +18,7 @@ G_DECLARE_FINAL_TYPE (PhoshAudioDevices, phosh_audio_devices, PHOSH, AUDIO_DEVIC
 
 PhoshAudioDevices         *phosh_audio_devices_new       (gpointer  mixer_control,
                                                           gboolean  is_input);
+GvcMixerStream *           phosh_audio_devices_get_mixer (PhoshAudioDevices *self,
+                                                          const char        *name);
 
 G_END_DECLS
