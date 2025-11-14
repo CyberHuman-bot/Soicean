@@ -20,6 +20,7 @@
 #include "app-list-model.h"
 #include "favorite-list-model.h"
 #include "shell-priv.h"
+#include "metainfo-cache.h"
 #include "util.h"
 
 #include "gtk-list-models/gtksortlistmodel.h"
@@ -72,6 +73,9 @@ struct _PhoshAppGridPrivate {
   GSimpleActionGroup *actions;
   PhoshAppFilterModeFlags filter_mode;
   guint debounce;
+
+  gboolean metainfo_debounce;
+  guint    metainfo_debounce_id;
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (PhoshAppGrid, phosh_app_grid, GTK_TYPE_BOX)
@@ -301,6 +305,7 @@ filter_adaptive (PhoshAppGrid *self, GDesktopAppInfo *info)
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
   g_autofree char *mobile = NULL;
   const char *id;
+  PhoshMetainfoCache *cache = phosh_metainfo_cache_get_default ();
 
   if (!(priv->filter_mode & PHOSH_APP_FILTER_MODE_FLAGS_ADAPTIVE))
     return TRUE;
@@ -308,6 +313,12 @@ filter_adaptive (PhoshAppGrid *self, GDesktopAppInfo *info)
   if (!priv->filter_adaptive)
     return TRUE;
 
+  /* Check via application metainfo */
+  id = g_app_info_get_id (G_APP_INFO (info));
+  if (id && phosh_metainfo_fits (cache, id))
+    return TRUE;
+
+  /* Legacy fallback */
   mobile = g_desktop_app_info_get_string (G_DESKTOP_APP_INFO (info),
                                           "X-Purism-FormFactor");
   if (mobile && strcasestr (mobile, "mobile;"))
@@ -319,7 +330,6 @@ filter_adaptive (PhoshAppGrid *self, GDesktopAppInfo *info)
   if (mobile && strcasestr (mobile, "handset;"))
     return TRUE;
 
-  id = g_app_info_get_id (G_APP_INFO (info));
   if (id && g_strv_contains ((const char * const*)priv->force_adaptive, id))
     return TRUE;
 
@@ -406,6 +416,34 @@ favorites_changed (GListModel   *list,
 }
 
 
+static gboolean
+metainfo_debounce (gpointer data)
+{
+  PhoshAppGrid *self = PHOSH_APP_GRID (data);
+  PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
+
+  priv->metainfo_debounce = FALSE;
+  priv->metainfo_debounce_id = 0;
+
+  g_debug ("Refiltering apps due to metainfo changes");
+  gtk_filter_list_model_refilter (priv->model);
+
+  return G_SOURCE_REMOVE;
+}
+
+
+static void on_meta_info_cache_changed (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
+
+  if (priv->metainfo_debounce)
+    return;
+
+  /* Ignore further cache updates for a moment to avoid repeated filtering */
+  priv->metainfo_debounce = TRUE;
+  priv->metainfo_debounce_id = g_timeout_add_seconds (1, metainfo_debounce, self);
+}
+
 static GtkWidget *
 create_launcher (gpointer item,
                  gpointer self)
@@ -478,6 +516,8 @@ phosh_app_grid_init (PhoshAppGrid *self)
   g_action_map_add_action (G_ACTION_MAP (priv->actions), action);
 
   toggle_favorites_revealer (self);
+  g_signal_connect_object (phosh_metainfo_cache_get_default (), "changed",
+                           G_CALLBACK (on_meta_info_cache_changed), self, G_CONNECT_SWAPPED);
 }
 
 
@@ -505,6 +545,7 @@ phosh_app_grid_finalize (GObject *object)
 
   g_clear_pointer (&priv->search_string, g_free);
   g_strfreev (priv->force_adaptive);
+  g_clear_handle_id (&priv->metainfo_debounce_id, g_source_remove);
 
   G_OBJECT_CLASS (phosh_app_grid_parent_class)->finalize (object);
 }

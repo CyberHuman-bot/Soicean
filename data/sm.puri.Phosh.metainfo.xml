@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component>
+    <id>sm.puri.Phosh</id>
+    <metadata_license>CC0-1.0</metadata_license>
+    <project_license>GPL-3.0+</project_license>
+    <name>Phosh</name>
+    <summary>A pure Wayland shell for mobile devices</summary>
+    
+    <description>
+        <p>Phosh is a graphical shell for Wayland compositors speaking the layer-surface
+ protocol and aimed at mobile devices like smart phones and tablets using touch
+ based inputs and small screens.</p>
+    </description>
+
+    <url type="homepage">https://source.puri.sm/Librem5/phosh</url>
+    <url type="bugtracker">https://source.puri.sm/Librem5/phosh/issues</url>
+    
+    <developer_name>Guido Günther</developer_name>
+
+    <recommends>
+        <control>touch</control>
+        <control>keyboard</control>
+        <control>mouse</control>
+    </recommends>
+
+    <requires>
+      <display_length compare="ge">360</display_length>
+    </requires>
+
+    <content_rating type="oars-1.1"/>
+</component>

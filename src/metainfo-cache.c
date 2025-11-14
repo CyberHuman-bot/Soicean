@@ -197,3 +197,58 @@ phosh_metainfo_get_data_id (PhoshMetainfoCache *self, const char *app_id)
 
   return g_strdup (as_component_get_data_id (as_component_box_index_safe (result, 0)));
 }
+
+
+#define MIN_DISPLAY_LENGTH 360
+gboolean
+phosh_metainfo_fits (PhoshMetainfoCache *self, const char *cid)
+{
+  GPtrArray *result, *rels;
+  guint min_len = 0;
+  gboolean wants_touch = FALSE;
+  g_autoptr (AsComponentBox) box = NULL;
+
+  box = as_pool_get_components_by_id (self->as_pool, cid);
+  result = as_component_box_as_array (box);
+
+  /* TODO: check for two dots */
+  if (!result || result->len == 0)
+    return FALSE;
+
+  /* TODO: just use the first for now: */
+  rels = as_component_get_requires (g_ptr_array_index (result, 0));
+  for (int i = 0; i < rels->len; i++) {
+    AsRelation *rel = g_ptr_array_index (rels, i);
+
+    if (as_relation_get_item_kind (rel) == AS_RELATION_ITEM_KIND_DISPLAY_LENGTH &&
+        as_relation_get_compare (rel) == AS_RELATION_COMPARE_GE) {
+      /* TODO: take more complex constraints into account */
+      min_len = as_relation_get_value_px (rel);
+    }
+
+    if (as_relation_get_item_kind (rel) == AS_RELATION_ITEM_KIND_CONTROL &&
+        as_relation_get_value_control_kind (rel) == AS_CONTROL_KIND_TOUCH) {
+      wants_touch = TRUE;
+    }
+  }
+
+  if (!min_len || min_len > MIN_DISPLAY_LENGTH)
+    return FALSE;
+
+  rels = as_component_get_recommends (g_ptr_array_index (result, 0));
+  for (int i = 0; i < rels->len; i++) {
+    AsRelation *rel = g_ptr_array_index (rels, i);
+
+    if (as_relation_get_item_kind (rel) == AS_RELATION_ITEM_KIND_CONTROL &&
+        as_relation_get_value_control_kind (rel) == AS_CONTROL_KIND_TOUCH) {
+      wants_touch = TRUE;
+      break;
+    }
+  }
+
+  if (!wants_touch)
+    return FALSE;
+
+  g_debug ("%s matches device constraints", cid);
+  return TRUE;
+}

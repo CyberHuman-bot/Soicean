@@ -17,5 +17,6 @@ G_DECLARE_FINAL_TYPE (PhoshMetainfoCache, phosh_metainfo_cache,
 
 PhoshMetainfoCache *phosh_metainfo_cache_get_default (void);
 char               *phosh_metainfo_get_data_id (PhoshMetainfoCache *self, const char *cid);
+gboolean            phosh_metainfo_fits (PhoshMetainfoCache *self, const char *cid);
 
 G_END_DECLS
