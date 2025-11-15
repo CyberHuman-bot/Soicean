@@ -17,9 +17,11 @@
 
 #include "layersurface-priv.h"
 #include "layout-manager.h"
+#include "plugin-loader.h"
 #include "shell-priv.h"
 #include "session-manager.h"
 #include "settings.h"
+#include "status-icons-box.h"
 #include "top-panel.h"
 #include "top-panel-bg.h"
 #include "arrow.h"
@@ -35,6 +37,9 @@
 
 #define KEYBINDINGS_SCHEMA_ID "org.gnome.shell.keybindings"
 #define KEYBINDING_KEY_TOGGLE_MESSAGE_TRAY "toggle-message-tray"
+
+#define CUSTOM_STATUS_ICONS_SCHEMA "mobi.phosh.shell.plugins"
+#define CUSTOM_STATUS_ICONS_KEY "status-icons"
 
 #define PHOSH_TOP_PANEL_DRAG_THRESHOLD 0.3
 
@@ -84,6 +89,11 @@ typedef struct _PhoshTopPanel {
   GtkWidget *box_top_bar;
   GtkWidget *lbl_clock;      /* top-bar clock */
   GtkWidget *lbl_lang;
+  PhoshStatusIconsBox *status_icons_box;
+
+  GSettings           *custom_status_icons_settings;
+  PhoshPluginLoader   *custom_status_icons_loader;
+  GPtrArray           *custom_status_icons;
 
   GtkWidget *settings;       /* settings menu */
   GtkWidget *batteryinfo;
@@ -726,6 +736,14 @@ phosh_top_panel_dispose (GObject *object)
 {
   PhoshTopPanel *self = PHOSH_TOP_PANEL (object);
 
+  g_clear_object (&self->custom_status_icons_settings);
+  g_clear_object (&self->custom_status_icons_loader);
+
+  if (self->custom_status_icons) {
+    g_ptr_array_free (self->custom_status_icons, TRUE);
+    self->custom_status_icons = NULL;
+  }
+
   g_clear_object (&self->kb_settings);
   g_clear_object (&self->xkbinfo);
   g_clear_object (&self->input_settings);
@@ -844,6 +862,7 @@ phosh_top_panel_class_init (PhoshTopPanelClass *klass)
                                      0);
 
   g_type_ensure (PHOSH_TYPE_ARROW);
+  g_type_ensure (PHOSH_TYPE_STATUS_ICONS_BOX);
 
   gtk_widget_class_set_template_from_resource (widget_class,
                                                "/mobi/phosh/ui/top-panel.ui");
@@ -863,6 +882,7 @@ phosh_top_panel_class_init (PhoshTopPanelClass *klass)
   gtk_widget_class_bind_template_child (widget_class, PhoshTopPanel, menu_system);
   gtk_widget_class_bind_template_child (widget_class, PhoshTopPanel, settings);
   gtk_widget_class_bind_template_child (widget_class, PhoshTopPanel, stack);
+  gtk_widget_class_bind_template_child (widget_class, PhoshTopPanel, status_icons_box);
   gtk_widget_class_bind_template_child (widget_class, PhoshTopPanel, top_bar_bin);
   gtk_widget_class_bind_template_callback (widget_class, on_settings_drag_handle_offset_changed);
   gtk_widget_class_bind_template_callback (widget_class, phosh_top_panel_fold);
@@ -872,6 +892,40 @@ phosh_top_panel_class_init (PhoshTopPanelClass *klass)
   gtk_binding_entry_add_signal (binding_set, GDK_KEY_Escape, 0, "activated", 0);
 
   gtk_widget_class_set_css_name (widget_class, "phosh-top-panel");
+}
+
+
+static void
+remove_custom_status_icon (GtkWidget *status_icon)
+{
+  PhoshStatusIconsBox *box = PHOSH_STATUS_ICONS_BOX (gtk_widget_get_parent (status_icon));
+  phosh_status_icons_box_remove (box, status_icon);
+}
+
+
+static void
+load_custom_status_icons (PhoshTopPanel *self, GSettings *settings, char *key)
+{
+  g_auto (GStrv) plugins = NULL;
+  GtkWidget *widget;
+
+  g_ptr_array_remove_range (self->custom_status_icons, 0, self->custom_status_icons->len);
+  plugins = g_settings_get_strv (self->custom_status_icons_settings, CUSTOM_STATUS_ICONS_KEY);
+
+  if (plugins == NULL)
+    return;
+
+  for (int i = 0; plugins[i]; i++) {
+    g_debug ("Loading custom status-icon: %s", plugins[i]);
+    widget = phosh_plugin_loader_load_plugin (self->custom_status_icons_loader, plugins[i]);
+
+    if (widget == NULL) {
+      g_warning ("Custom status-icon '%s' not found", plugins[i]);
+    } else {
+      phosh_status_icons_box_append (self->status_icons_box, widget);
+      g_ptr_array_add (self->custom_status_icons, widget);
+    }
+  }
 }
 
 
@@ -962,6 +1016,7 @@ static void
 phosh_top_panel_init (PhoshTopPanel *self)
 {
   PhoshLayoutManager *layout_manager;
+  const char *plugin_dirs[] = { PHOSH_PLUGINS_DIR, NULL};
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
@@ -976,6 +1031,16 @@ phosh_top_panel_init (PhoshTopPanel *self)
                            self,
                            G_CONNECT_SWAPPED);
   on_layout_changed (self, layout_manager);
+
+  self->custom_status_icons_settings = g_settings_new (CUSTOM_STATUS_ICONS_SCHEMA);
+  self->custom_status_icons_loader = phosh_plugin_loader_new ((GStrv) plugin_dirs,
+                                                              PHOSH_EXTENSION_POINT_STATUS_ICON_WIDGET);
+  self->custom_status_icons = g_ptr_array_new_with_free_func ((GDestroyNotify) remove_custom_status_icon);
+
+  g_signal_connect_object (self->custom_status_icons_settings, "changed::" CUSTOM_STATUS_ICONS_KEY,
+                           G_CALLBACK (load_custom_status_icons), self, G_CONNECT_SWAPPED);
+
+  load_custom_status_icons (self, NULL, NULL);
 }
 
 
