@@ -96,6 +96,15 @@
    phosh_status_page_set_header;
    phosh_status_page_set_title;
 
+   # Used by top-panel
+   phosh_drag_surface_get_type;
+
+   # For custom status-icons from plugins
+   phosh_shell_get_top_panel;
+   phosh_top_panel_get_type;
+   phosh_top_panel_add_status_icon;
+   phosh_top_panel_remove_status_icon_by_id;
+
    # The plugins use our gtk-list-models:
    gtk_filter_list_model_*;
    gtk_sort_list_model_*;

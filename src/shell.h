@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2018 Purism SPC
+ *               2025 Phosh.mobi e.V.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
@@ -12,6 +13,7 @@
 
 #include "lockscreen-manager.h"
 #include "screenshot-manager.h"
+#include "top-panel.h"
 
 G_BEGIN_DECLS
 
@@ -53,5 +55,7 @@ void        phosh_shell_fade_out            (PhoshShell *self, guint timeout);
 /* Created by the shell on startup */
 PhoshLockscreenManager *phosh_shell_get_lockscreen_manager (PhoshShell *self);
 PhoshScreenshotManager *phosh_shell_get_screenshot_manager (PhoshShell *self);
+
+PhoshTopPanel *phosh_shell_get_top_panel (PhoshShell *self);
 
 G_END_DECLS

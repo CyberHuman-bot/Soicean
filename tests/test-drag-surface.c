@@ -8,7 +8,7 @@
 
 #include "testlib-compositor.h"
 
-#include "drag-surface.h"
+#include "drag-surface-priv.h"
 #include <gdk/gdkwayland.h>
 
 #include <glib.h>

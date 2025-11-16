@@ -53,12 +53,12 @@ phosh_resources = gnome.compile_resources(
   c_name: 'phosh',
 )
 
-libphosh_enum_headers = files('lockscreen.h')
+libphosh_enum_headers = files('lockscreen.h', 'status-icon.h')
 
 phosh_enum_headers = files(
   'animation.h',
   'app-grid-button.h',
-  'drag-surface.h',
+  'drag-surface-priv.h',
   'gnome-shell-manager.h',
   'home.h',
   'mode-manager.h',
@@ -68,7 +68,7 @@ phosh_enum_headers = files(
   'phosh-wayland.h',
   'rotation-manager.h',
   'shell-priv.h',
-  'top-panel.h',
+  'top-panel-priv.h',
 ) + [
   libphosh_enum_headers,
   schema_enum_headers,
@@ -176,6 +176,7 @@ phosh_tool_headers = files(
   'revealer.h',
   'splash-manager.h',
   'splash.h',
+  'status-icons-box.h',
   'status-page-placeholder.h',
   'suspend-manager.h',
   'swipe-away-bin.h',
@@ -263,6 +264,7 @@ phosh_tool_sources = files(
   'splash-manager.c',
   'splash.c',
   'status-icon.c',
+  'status-icons-box.c',
   'status-page-placeholder.c',
   'status-page.c',
   'style-manager.c',
@@ -291,6 +293,7 @@ phosh_tool_sources = files(
 # Only API that is considered public to libphosh consumers should be added here.
 # This list *must* be kept in sync with libphosh.h
 libphosh_headers = files(
+  'drag-surface.h',
   'layersurface.h',
   'lockscreen-manager.h',
   'lockscreen.h',
@@ -299,6 +302,7 @@ libphosh_headers = files(
   'shell.h',
   'status-icon.h',
   'status-page.h',
+  'top-panel.h',
   'wall-clock.h',
 )
 
@@ -599,7 +603,7 @@ if enable_introspection or bindings_lib
     phosh_tool_sources,
     libphosh_generated_dbus_headers,
     libphosh_generated_dbus_sources,
-    libphosh_enums[1],
+    libphosh_enums[0],
   ]
 
   phosh_gir_extra_args = ['--quiet']

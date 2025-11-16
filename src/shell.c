@@ -91,7 +91,7 @@
 #include "style-manager.h"
 #include "suspend-manager.h"
 #include "system-prompter.h"
-#include "top-panel.h"
+#include "top-panel-priv.h"
 #include "top-panel-bg.h"
 #include "torch-manager.h"
 #include "torch-info.h"
@@ -1392,6 +1392,7 @@ phosh_shell_init (PhoshShell *self)
 
   g_io_extension_point_register (PHOSH_EXTENSION_POINT_LOCKSCREEN_WIDGET);
   g_io_extension_point_register (PHOSH_EXTENSION_POINT_QUICK_SETTING_WIDGET);
+  g_io_extension_point_register (PHOSH_EXTENSION_POINT_STATUS_ICON_WIDGET);
 
   debug_flags = g_parse_debug_string (g_getenv ("PHOSH_DEBUG"),
                                       debug_keys,
@@ -2724,4 +2725,21 @@ phosh_shell_show_osd (PhoshShell *self,
   }
 }
 
+/**
+ * phosh_shell_get_top_panel:
+ * @self: The shell singleton.
+ *
+ * Gets the top panel of Phosh.
+ *
+ * Returns: (transfer none): The top panel.
+ */
+PhoshTopPanel *
+phosh_shell_get_top_panel (PhoshShell *self)
+{
+  PhoshShellPrivate *priv = phosh_shell_get_instance_private (self);
+
+  g_return_val_if_fail (PHOSH_IS_SHELL (self), NULL);
+
+  return PHOSH_TOP_PANEL (priv->top_panel);
+}
 /* }}} */

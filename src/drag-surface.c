@@ -11,7 +11,7 @@
 #include "phosh-config.h"
 
 #include "phosh-enums.h"
-#include "drag-surface.h"
+#include "drag-surface-priv.h"
 #include "layersurface-priv.h"
 
 /**

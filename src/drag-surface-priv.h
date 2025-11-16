@@ -1,0 +1,61 @@
+/*
+ * Copyright (C) 2025 Phosh.mobi e.V.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#pragma once
+
+#include "drag-surface.h"
+#include "phoc-layer-shell-effects-unstable-v1-client-protocol.h"
+
+G_BEGIN_DECLS
+
+/**
+ * PhoshDragSurfaceState:
+ * @PHOSH_DRAG_SURFACE_STATE_FOLDED: Surface is folded.
+ * @PHOSH_DRAG_SURFACE_STATE_UNFOLDED: Surface is unfolded.
+ * @PHOSH_DRAG_SURFACE_STATE_DRAGGED: Surface is being dragged.
+ *
+ * The state of the drag surface.
+ */
+typedef enum _PhoshDragSurfaceState {
+  PHOSH_DRAG_SURFACE_STATE_FOLDED,
+  PHOSH_DRAG_SURFACE_STATE_UNFOLDED,
+  PHOSH_DRAG_SURFACE_STATE_DRAGGED,
+} PhoshDragSurfaceState;
+
+/**
+ * PhoshDragSurfaceDragMode:
+ * @PHOSH_DRAG_SURFACE_DRAG_MODE_FULL: Full surface is draggable
+ * @PHOSH_DRAG_SURFACE_DRAG_MODE_HANDLE: Handle area is draggable.
+ * @PHOSH_DRAG_SURFACE_DRAG_MODE_NONE: Surface is not draggable.
+ *
+ * The drag mode of the drag surface. Specifies how and where
+ * the surface is draggable.
+ */
+typedef enum _PhoshDragSurfaceDragMode {
+  PHOSH_DRAG_SURFACE_DRAG_MODE_FULL,
+  PHOSH_DRAG_SURFACE_DRAG_MODE_HANDLE,
+  PHOSH_DRAG_SURFACE_DRAG_MODE_NONE,
+} PhoshDragSurfaceDragMode;
+
+void                  phosh_drag_surface_set_margin      (PhoshDragSurface        *self,
+                                                          int                      margin_folded,
+                                                          int                      margin_unfolded);
+float                 phosh_drag_surface_get_threshold   (PhoshDragSurface        *self);
+void                  phosh_drag_surface_set_threshold   (PhoshDragSurface        *self,
+                                                          double                   threshold);
+PhoshDragSurfaceState phosh_drag_surface_get_drag_state  (PhoshDragSurface        *self);
+void                  phosh_drag_surface_set_drag_state  (PhoshDragSurface        *self,
+                                                          PhoshDragSurfaceState    state);
+void                  phosh_drag_surface_set_exclusive   (PhoshDragSurface        *self,
+                                                          guint                    exclusive);
+PhoshDragSurfaceDragMode phosh_drag_surface_get_drag_mode (PhoshDragSurface       *self);
+void                  phosh_drag_surface_set_drag_mode   (PhoshDragSurface        *self,
+                                                          PhoshDragSurfaceDragMode mode);
+guint                 phosh_drag_surface_get_drag_handle (PhoshDragSurface        *self);
+void                  phosh_drag_surface_set_drag_handle (PhoshDragSurface        *self,
+                                                          guint                    handle);
+
+G_END_DECLS

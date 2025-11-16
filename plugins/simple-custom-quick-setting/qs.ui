@@ -37,4 +37,8 @@
       </object>
     </child>
   </object>
+  <object class="PhoshStatusIcon" id="status_icon">
+    <property name="visible">1</property>
+    <property name="pixel-size">16</property>
+  </object>
 </interface>
