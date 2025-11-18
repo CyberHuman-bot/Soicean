@@ -80,6 +80,14 @@ phosh_search_client_class_init (PhoshSearchClientClass *klass)
 
   object_class->finalize = phosh_search_client_finalize;
 
+  /**
+   * PhoshSearchClient::source-results-changed:
+   * @self: the #PhoshSearchClient instance
+   * @source_id: the source identifier
+   * @results: (element-type PhoshSearchResultMeta): the search results
+   *
+   * Emitted when results for a source have changed.
+   */
   signals[SOURCE_RESULTS_CHANGED] = g_signal_new ("source-results-changed",
                                                   G_TYPE_FROM_CLASS (klass),
                                                   G_SIGNAL_RUN_LAST | G_SIGNAL_DETAILED,

@@ -114,4 +114,8 @@ if get_option('tools')
     dependencies: [[phosh_tool_dep, phosh_search_dep], test_stubs_dep],
   )
 
+  executable('search-view', ['search-view.c'],
+    dependencies: [phosh_tool_dep, test_stubs_dep],
+  )
+
 endif

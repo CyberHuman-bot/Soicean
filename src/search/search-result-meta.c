@@ -176,9 +176,9 @@ phosh_search_result_meta_get_icon (PhoshSearchResultMeta *self)
  * phosh_search_result_meta_new:
  * @id: the result id
  * @title: the title
- * @desc: (optional): the description
- * @icon: (optional): the icon
- * @clipboard: (optional): the clipboard text
+ * @description: (nullable): the description
+ * @icon: (nullable): the icon
+ * @clipboard: (nullable): the clipboard text
  *
  * Construct a new #PhoshSearchResultMeta for the given data
  *
@@ -189,7 +189,7 @@ phosh_search_result_meta_get_icon (PhoshSearchResultMeta *self)
 PhoshSearchResultMeta *
 phosh_search_result_meta_new (const char *id,
                               const char *title,
-                              const char *desc,
+                              const char *description,
                               GIcon      *icon,
                               const char *clipboard)
 {
@@ -197,7 +197,7 @@ phosh_search_result_meta_new (const char *id,
 
   self->id = g_strdup (id);
   self->title = g_strdup (title);
-  self->desc = g_strdup (desc);
+  self->desc = g_strdup (description);
   g_set_object (&self->icon, icon);
   self->clipboard_text = g_strdup (clipboard);
 

@@ -6,6 +6,8 @@ subdir('search')
 subdir('settings')
 subdir('gtk-list-models')
 
+searchd_includes = include_directories('../searchd')
+
 phosh_enums_header_subdir = 'phosh'
 
 install_headers(schema_enum_headers, subdir: phosh_enums_header_subdir)
@@ -174,6 +176,7 @@ phosh_tool_headers = files(
   'quick-settings-box.h',
   'quick-settings.h',
   'revealer.h',
+  'search-context.h',
   'splash-manager.h',
   'splash.h',
   'status-page-placeholder.h',
@@ -260,6 +263,7 @@ phosh_tool_sources = files(
   'quick-settings-box.c',
   'quick-settings.c',
   'revealer.c',
+  'search-context.c',
   'splash-manager.c',
   'splash.c',
   'status-icon.c',
@@ -285,6 +289,7 @@ phosh_tool_sources = files(
 ) + [
   phosh_monitor_sources,
   phosh_notifications_sources,
+  phosh_search_sources,
 ]
 
 # Headers added here will be introspected and included in the GIR.
@@ -476,6 +481,7 @@ phosh_deps = [
   network_agent_dep,
   upower_glib_dep,
   wayland_client_dep,
+  phosh_search_dep,
   cc.find_library('pam', required: true),
   cc.find_library('m', required: false),
   cc.find_library('rt', required: false),
@@ -613,7 +619,8 @@ if enable_introspection or bindings_lib
     export_packages: 'libphosh-@0@'.format(libphosh_api_version),
     symbol_prefix: 'phosh',
     identifier_prefix: 'Phosh',
-    link_with: phosh_lib,
+    # TODO: workaround until phosh itself uses search
+    link_with : [phosh_lib, phosh_tool_lib],
     includes: [
       'Gcr-3',
       'Gio-2.0',

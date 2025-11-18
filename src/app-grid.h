@@ -30,5 +30,8 @@ void       phosh_app_grid_focus_search (PhoshAppGrid *self);
 gboolean   phosh_app_grid_handle_search (PhoshAppGrid *self, GdkEvent *event);
 void       phosh_app_grid_set_filter_adaptive (PhoshAppGrid *self, gboolean enable);
 
+GtkWidget *phosh_app_grid_get_search_flowbox (PhoshAppGrid *self);
+GtkWidget *phosh_app_grid_get_search_entry (PhoshAppGrid *self);
+
 
 G_END_DECLS

@@ -45,8 +45,9 @@ struct _PhoshAppGridPrivate {
   GtkFilterListModel *model;
 
   GtkWidget *deck;
+  GtkWidget *search_entry;
+  GtkWidget *app_search;
   GtkWidget *search;
-  GtkWidget *apps;
   GtkWidget *favs;
   GtkWidget *favs_revealer;
   GtkWidget *scrolled_window;
@@ -134,7 +135,7 @@ show_main_grid (PhoshAppGrid *self)
 
   /* Focus the first valid button from current index to 0 */
   for (int idx = priv->open_folder_idx; idx >= 0; idx--) {
-    button = gtk_flow_box_get_child_at_index (GTK_FLOW_BOX (priv->apps), idx);
+    button = gtk_flow_box_get_child_at_index (GTK_FLOW_BOX (priv->app_search), idx);
     if (button != NULL)
       break;
   }
@@ -336,7 +337,7 @@ search_apps (gpointer item, gpointer data)
   const char *search = NULL;
 
   g_return_val_if_fail (priv != NULL, TRUE);
-  g_return_val_if_fail (priv->search != NULL, TRUE);
+  g_return_val_if_fail (priv->search_entry != NULL, TRUE);
 
   search = priv->search_string;
 
@@ -432,7 +433,7 @@ static void
 phosh_app_grid_init (PhoshAppGrid *self)
 {
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
-  GtkSortListModel *sorted;
+  g_autoptr (GtkSortListModel) sorted = NULL;
   PhoshFavoriteListModel *favorites;
   g_autoptr (GAction) action = NULL;
 
@@ -457,8 +458,7 @@ phosh_app_grid_init (PhoshAppGrid *self)
                                            search_apps,
                                            self,
                                            NULL);
-  g_object_unref (sorted);
-  gtk_flow_box_bind_model (GTK_FLOW_BOX (priv->apps),
+  gtk_flow_box_bind_model (GTK_FLOW_BOX (priv->app_search),
                            G_LIST_MODEL (priv->model),
                            create_launcher, self, NULL);
 
@@ -521,7 +521,7 @@ phosh_app_grid_key_press_event (GtkWidget   *widget,
   if (priv->open_folder != NULL)
     return GDK_EVENT_PROPAGATE;
 
-  return gtk_search_entry_handle_event (GTK_SEARCH_ENTRY (priv->search),
+  return gtk_search_entry_handle_event (GTK_SEARCH_ENTRY (priv->search_entry),
                                         (GdkEvent *) event);
 }
 
@@ -534,12 +534,12 @@ do_search (gpointer data)
   GtkAdjustment *adjustment;
 
   if (priv->search_string && *priv->search_string != '\0') {
-    gtk_style_context_add_class (gtk_widget_get_style_context (priv->apps),
+    gtk_style_context_add_class (gtk_widget_get_style_context (priv->app_search),
                                  ACTIVE_SEARCH_CLASS);
   } else {
     adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (priv->scrolled_window));
     gtk_adjustment_set_value (adjustment, 0);
-    gtk_style_context_remove_class (gtk_widget_get_style_context (priv->apps),
+    gtk_style_context_remove_class (gtk_widget_get_style_context (priv->app_search),
                                     ACTIVE_SEARCH_CLASS);
   }
 
@@ -639,7 +639,7 @@ on_search_activated (GtkSearchEntry *entry,
   if (!priv->search_string || *priv->search_string == '\0')
     return;
 
-  child = gtk_flow_box_get_child_at_index (GTK_FLOW_BOX (priv->apps), 0);
+  child = gtk_flow_box_get_child_at_index (GTK_FLOW_BOX (priv->app_search), 0);
 
   /* No results */
   if (child == NULL)
@@ -661,7 +661,7 @@ on_search_lost_focus (GtkWidget    *widget,
 {
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
 
-  gtk_style_context_remove_class (gtk_widget_get_style_context (priv->apps),
+  gtk_style_context_remove_class (gtk_widget_get_style_context (priv->app_search),
                                   ACTIVE_SEARCH_CLASS);
 
   return GDK_EVENT_PROPAGATE;
@@ -676,7 +676,7 @@ on_search_gained_focus (GtkWidget    *widget,
   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
 
   if (priv->search_string && *priv->search_string != '\0') {
-    gtk_style_context_add_class (gtk_widget_get_style_context (priv->apps),
+    gtk_style_context_add_class (gtk_widget_get_style_context (priv->app_search),
                                  ACTIVE_SEARCH_CLASS);
   }
 
@@ -719,7 +719,8 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
 
   gtk_widget_class_set_template_from_resource (widget_class, "/mobi/phosh/ui/app-grid.ui");
 
-  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, apps);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, app_search);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, search);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_img);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_lbl);
@@ -734,7 +735,7 @@ phosh_app_grid_class_init (PhoshAppGridClass *klass)
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, folder_name_label);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, folder_stack);
   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, scrolled_window);
-  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, search);
+  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, search_entry);
 
   gtk_widget_class_bind_template_callback (widget_class, on_folder_edit_toggled);
   gtk_widget_class_bind_template_callback (widget_class, on_folder_entry_activated);
@@ -756,6 +757,32 @@ phosh_app_grid_new (void)
 }
 
 
+GtkWidget *
+phosh_app_grid_get_search_flowbox (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), NULL);
+
+  priv = phosh_app_grid_get_instance_private (self);
+
+  return priv->search;
+}
+
+
+GtkWidget *
+phosh_app_grid_get_search_entry (PhoshAppGrid *self)
+{
+  PhoshAppGridPrivate *priv;
+
+  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), NULL);
+
+  priv = phosh_app_grid_get_instance_private (self);
+
+  return priv->search_entry;
+}
+
+
 void
 phosh_app_grid_reset (PhoshAppGrid *self)
 {
@@ -769,7 +796,7 @@ phosh_app_grid_reset (PhoshAppGrid *self)
   adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (priv->scrolled_window));
 
   gtk_adjustment_set_value (adjustment, 0);
-  gtk_entry_set_text (GTK_ENTRY (priv->search), "");
+  gtk_entry_set_text (GTK_ENTRY (priv->search_entry), "");
   g_clear_pointer (&priv->search_string, g_free);
 
   /* Do not focus last folder */
@@ -789,7 +816,7 @@ phosh_app_grid_focus_search (PhoshAppGrid *self)
 
   g_return_if_fail (PHOSH_IS_APP_GRID (self));
   priv = phosh_app_grid_get_instance_private (self);
-  gtk_widget_grab_focus (priv->search);
+  gtk_widget_grab_focus (priv->search_entry);
 }
 
 
@@ -806,9 +833,9 @@ phosh_app_grid_handle_search (PhoshAppGrid *self, GdkEvent *event)
   if (priv->open_folder != NULL)
     return GDK_EVENT_PROPAGATE;
 
-  ret = gtk_search_entry_handle_event (GTK_SEARCH_ENTRY (priv->search), event);
+  ret = gtk_search_entry_handle_event (GTK_SEARCH_ENTRY (priv->search_entry), event);
   if (ret == GDK_EVENT_STOP)
-    gtk_entry_grab_focus_without_selecting (GTK_ENTRY (priv->search));
+    gtk_entry_grab_focus_without_selecting (GTK_ENTRY (priv->search_entry));
 
   return ret;
 }
